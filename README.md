@@ -20,6 +20,15 @@ The exporter is not part of this repository: it is `Tools\bin\ImportScene.exe` o
 * Exporting a scene that has lights changes a few bytes in its `.msk` on every run, because the exporter leaves some light fields uninitialised
 
 
+#### Opening the scenes in Blender
+The scenes are FBX 6.1, which Blender does not import. `Tools\ConvertFbx` rewrites them as binary FBX 7.4 with the FBX SDK, changing nothing else.
+* Build `Tools\ConvertFbx\ConvertFbx.vcxproj` (x64, needs the FBX SDK 2020.3 like `Tools\ImportScene`); it goes to `build\tools`
+* `BarbieData\convertFbx.bat` writes `<scene>.fbx74.fbx` next to every scene; these are not committed
+* `BarbieData\checkFbxRoundTrip.ps1` exports every scene with `build\tools\ImportScene.exe` from the original and from the FBX 7.4 file, in a copy of `BarbieData`, and fails if any DX9 file differs: `powershell -ExecutionPolicy Bypass -File BarbieData\checkFbxRoundTrip.ps1`
+* The `.props` files stay as they are: Blender does not see the shader, blend and wrap settings they hold
+* Only the exporter in `Tools\ImportScene` reads FBX 7.4; the original `ImportScene.exe` of 2006 does not
+
+
 Check the original prod at: [theblacklotus/suicide-barbie](https://github.com/theblacklotus/suicide-barbie)
 
 ####  License

@@ -22,6 +22,7 @@ shader_fixed::shader_fixed()
   diffuse.r = diffuse.g = diffuse.b = diffuse.a = 0.0f;
   specular.r = specular.g = specular.b = specular.a = 0.0f;
   emissive.r = emissive.g = emissive.b = emissive.a = 0.0f;
+  aux0[0] = aux0[1] = aux0[2] = aux0[3] = 0.0f;
 }
 // shader
 //

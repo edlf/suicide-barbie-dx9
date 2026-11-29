@@ -80,7 +80,7 @@ void mutant_compressed_output::flush()
   if( zstream.total_in != 0 ) {
     bool done = false;
 
-    do {
+    for(;;) {
       int len = BUF_LEN - zstream.avail_out;
       if( len != 0 ) {
         mOutput->write( mBuffer, len, 0 );
@@ -103,6 +103,10 @@ void mutant_compressed_output::flush()
       }
 
       done = (zstream.avail_out != 0 || err == Z_STREAM_END);
-    } while (err != Z_OK && err != Z_STREAM_END);
+
+      if( err != Z_OK && err != Z_STREAM_END ) {
+        break;
+      }
+    }
   }
 }

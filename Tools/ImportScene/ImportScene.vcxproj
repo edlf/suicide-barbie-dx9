@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{8C2E3D5F-4B6A-4071-9AB2-3D4E5F607182}</ProjectGuid>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="..\Tools.props" />
+  <Import Project="..\FbxSdk.props" />
+  <PropertyGroup>
+    <LuaDir>$(SolutionDir)ThirdParty\lua-5.5.1\src</LuaDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(SolutionDir);$(LuaDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <DisableSpecificWarnings>4996;4244;4267;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>d3d9.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="ExportAnimation.cpp" />
+    <ClCompile Include="ExportMeshes.cpp" />
+    <ClCompile Include="ExportNames.cpp" />
+    <ClCompile Include="ExportProperties.cpp" />
+    <ClCompile Include="ExportScene.cpp" />
+    <ClInclude Include="Export.h" />
+    <ClCompile Include="$(SolutionDir)Base\Math\Lin.cpp" />
+    <ClCompile Include="$(SolutionDir)Base\Math\Quat.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\effects\BaseEffect.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\effects\dx9CommonEffectImpl.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\effects\dx9Platform.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\effects\Lambert.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\effects\Library.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\effects\Mirror.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\effects\Shiny.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\effects\Unlit.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\lua\LuaPlayer.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\lua\Properties.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\mutalisk\dx9Helpers.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\mutalisk\dx9Mesh.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\mutalisk\mesh.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\mutalisk\scene.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\mutalisk\shader.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\mutant\binary_compressed_input.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\mutant\binary_compressed_output.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\mutant\binary_io_win32.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\mutant\reader.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\mutant\type_names.cpp" />
+    <ClCompile Include="$(SolutionDir)Modules\mutant\writer.cpp" />
+    <ClCompile Include="$(SolutionDir)zlib\adler32.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\compress.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\crc32.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\deflate.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\gzio.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\infblock.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\infcodes.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\inffast.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\inflate.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\inftrees.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\infutil.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\trees.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\uncompr.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)zlib\zutil.c"><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lapi.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lauxlib.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lbaselib.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lcode.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lcorolib.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lctype.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\ldblib.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\ldebug.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\ldo.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\ldump.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lfunc.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lgc.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\linit.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\liolib.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\llex.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lmathlib.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lmem.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\loadlib.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lobject.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lopcodes.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\loslib.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lparser.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lstate.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lstring.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lstrlib.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\ltable.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\ltablib.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\ltm.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lundump.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lutf8lib.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lvm.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+    <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lzio.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Import Project="..\..\packages\Microsoft.DXSDK.D3DX.9.29.952.8\build\native\Microsoft.DXSDK.D3DX.targets" Condition="Exists('..\..\packages\Microsoft.DXSDK.D3DX.9.29.952.8\build\native\Microsoft.DXSDK.D3DX.targets')" />
+</Project>

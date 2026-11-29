@@ -41,7 +41,7 @@ template <typename Out> Out& operator<< (Out& o, dx9_mesh& data)
 {
   try
   {
-    o.writeDword(mesh.Version);
+    o.writeDword(data.Version);
 
     // base_mesh
     o << data.base();

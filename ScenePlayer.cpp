@@ -38,6 +38,7 @@
 #include "Blinky.h"
 #include "Intro.h"
 #include <Modules/player/MusicPlayer.h>
+#include <Modules/player/DemoClock.h>
 #include <Modules/player/dx9ScreenEffects.h>
 
 namespace {
@@ -83,16 +84,13 @@ D3DXMATRIXA16           g_mCenterWorld;
 // GUI
 bool         g_bEnablePreshader;
 bool         g_bShowHelp = false;
-bool         g_scenePlayerTimePause = false;
-double       g_scenePlayerTime = 0.0;
-double       g_scenePlayerTimeModifier = 1.0;
-const double g_scenePlayerTimeModifierStep = 0.02;
 
 // Demo
 std::auto_ptr<TestDemo> gDemo;
 mutalisk::ScreenEffects gScreenEffects;
 Intro gIntro;
 mutalisk::MusicPlayer gMusic;
+mutalisk::DemoClock gClock(gMusic);
 
 
 //--------------------------------------------------------------------------------------
@@ -123,7 +121,6 @@ void    InitApp();
 HRESULT LoadMesh( IDirect3DDevice9* pd3dDevice, WCHAR* strFileName, ID3DXMesh** ppMesh );
 void    RenderText( double fTime );
 void    renderScreenEffects();
-void    advanceDemoClock( float elapsedTime );
 void    loadMusic();
 
 
@@ -346,7 +343,7 @@ HRESULT CALLBACK OnCreateDevice( IDirect3DDevice9* pd3dDevice, const D3DSURFACE_
     return E_FAIL;
   }
 
-  g_scenePlayerTime = 0.0;
+  gClock.setTime(0.0);
   gDemo.reset(new TestDemo());
   gDemo->platformSetup(*pd3dDevice, *g_pEffect);
   gDemo->start();
@@ -451,27 +448,6 @@ void loadMusic()
   }
 }
 
-// While the music plays at normal speed it is the clock of the demo, so both stay in step.
-void advanceDemoClock( float elapsedTime )
-{
-  static double timeAfterLastFrame = -1.0;
-  bool const userSeeked = g_scenePlayerTime != timeAfterLastFrame;
-  bool const normalSpeed = fabs(g_scenePlayerTimeModifier - 1.0) < g_scenePlayerTimeModifierStep / 2;
-
-  if (g_scenePlayerTimePause || !normalSpeed) {
-    gMusic.stop();
-  } else if (userSeeked || !gMusic.isPlaying()) {
-    gMusic.play(g_scenePlayerTime);
-  }
-
-  if (gMusic.isPlaying()) {
-    g_scenePlayerTime = gMusic.position();
-  } else if (!g_scenePlayerTimePause) {
-    g_scenePlayerTime += elapsedTime * g_scenePlayerTimeModifier;
-  }
-  timeAfterLastFrame = g_scenePlayerTime;
-}
-
 void CALLBACK OnFrameMove( IDirect3DDevice9* pd3dDevice, double fTime, float fElapsedTime, void* pUserContext )
 {
   if (!gIntro.isFinished()) {
@@ -479,14 +455,14 @@ void CALLBACK OnFrameMove( IDirect3DDevice9* pd3dDevice, double fTime, float fEl
     gIntro.advance(min(fElapsedTime, 0.1f));
     return;
   }
-  advanceDemoClock(fElapsedTime);
-  gDemo->updateFrame((float) g_scenePlayerTime);
+  gClock.advance(fElapsedTime);
+  gDemo->updateFrame((float) gClock.time());
 }
 
 void renderScreenEffects()
 {
   D3DCOLOR color;
-  float const intensity = blinkyIntensity(static_cast<float>(g_scenePlayerTime), color);
+  float const intensity = blinkyIntensity(static_cast<float>(gClock.time()), color);
   if(intensity > 0.0f)
   {
     bool const replace = intensity == 1.0f && color != D3DCOLOR_XRGB(0xff, 0xff, 0xff);
@@ -554,7 +530,7 @@ void RenderText( double fTime )
 
   txtHelper.SetForegroundColor( D3DXCOLOR( 1.0f, 1.0f, 1.0f, 1.0f ) );
   txtHelper.DrawFormattedTextLine( L"fTime: %0.2f", fTime);
-  txtHelper.DrawFormattedTextLine( L"demoTime: %0.2f @ %0.2f", g_scenePlayerTime, g_scenePlayerTimeModifier );
+  txtHelper.DrawFormattedTextLine( L"demoTime: %0.2f @ %0.2f", gClock.time(), gClock.speed() );
 
   std::wstring scene = L"None";
 
@@ -638,35 +614,26 @@ void CALLBACK KeyboardProc( UINT nChar, bool bKeyDown, bool bAltDown, void* pUse
       g_bShowHelp = !g_bShowHelp;
       break;
     case VK_UP:
-      if (g_scenePlayerTimeModifier <= 4.0) {
-        g_scenePlayerTimeModifier += g_scenePlayerTimeModifierStep;
-      }
+      gClock.faster();
       break;
     case VK_DOWN:
-      if (g_scenePlayerTimeModifier >= g_scenePlayerTimeModifierStep) {
-        g_scenePlayerTimeModifier -= g_scenePlayerTimeModifierStep;
-      }
+      gClock.slower();
       break;
     case VK_LEFT:
-      if (g_scenePlayerTime > 1.0) {
-        g_scenePlayerTime -= 1.0 * speedModifier;
-      } else {
-        g_scenePlayerTime = 0.0 * speedModifier;
-      }
+      gClock.back(1.0 * speedModifier);
       break;
     case VK_RIGHT:
-      g_scenePlayerTime += 1.0 * speedModifier;
+      gClock.forward(1.0 * speedModifier);
       break;
     case VK_SPACE:
-      g_scenePlayerTimePause = !g_scenePlayerTimePause;
+      gClock.togglePause();
       break;
     case VK_NUMPAD3:
       break;
     case VK_NUMPAD9:
       break;
     case 'R':
-      g_scenePlayerTimeModifier = 1.0;
-      g_scenePlayerTime = 0.0;
+      gClock.restart();
       break;
     }
   }

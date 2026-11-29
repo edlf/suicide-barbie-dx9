@@ -102,7 +102,7 @@ void mutant_reader::read( mutalisk::data::dx9_mesh& mesh )
   {
     read( mesh.base() );
     mesh.fvfVertexDecl = readDword();
-    mesh.primitiveType = static_cast<D3DPRIMITIVETYPE>(readDword());
+    mesh.primitiveType = static_cast<mutalisk::data::dx9_mesh::primitive_type>(readDword());
     if( readBool() )
     {
       mesh.skinInfo = new mutalisk::data::skin_info;

@@ -56,7 +56,11 @@ private:
   int        mLineNumber;
 };
 
-#include <d3dx9.h>
+#if defined _XBOX
+#  include <xtl.h>
+#else
+#  include <d3dx9.h>
+#endif
 class EDXError : public EBaseError {
 public:
   EDXError( HRESULT dxresult, std::string msg, std::string fileName, int lineNumber )

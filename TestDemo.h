@@ -1,7 +1,7 @@
 #ifndef TEST_DEMO_H_
 #define TEST_DEMO_H_
 
-#include "cfg.h"
+#include <Modules/player/cfg.h>
 
 #include <Modules/player/Timeline.h>
 #include <Modules/player/DemoPlayer.h>

@@ -20,6 +20,18 @@ Any key skips the intro. Unlike on PSP it plays after loading has finished, not 
 * It builds only the demo, not the asset tools, so the FBX SDK is not needed
 
 
+#### Original Xbox build (in progress)
+`Xbox\ScenePlayer_Xbox.vcxproj` builds for the original Xbox with [RXDK](https://github.com/Team-Resurgent/RXDK) (the XDK on Visual Studio 2022). The intro and the whole demo play with the music and the bloom, in 64 MB, drawn with the fixed function pipeline as on PSP.
+* Controller: any button skips the intro; in the demo A pauses, left and right scrub (a hundredth of a second with the left trigger held), up and down change the speed, Y restarts, X shows the demo time, the free memory and the music's position, Back and Start together return to the dashboard
+* Requires RXDK installed, with `RXDK_LIBS` pointing to its `xbox` folder
+* `msbuild Xbox\ScenePlayer_Xbox.vcxproj -p:Configuration=Release -p:Platform=Win32` writes `build\xbox\Release\ScenePlayer.iso`, which runs in xemu as a DVD
+* The project uses the XDK's own headers and 2003 C and C++ libraries with the v143 compiler; `Xbox\XboxRuntime.cpp` supplies the runtime pieces the modern compiler expects from them
+* The renderer is in the `xbox*` files beside the `dx9*` ones: `Modules\effects\xboxEffects.cpp` sets up the four effects of `MutaliskUberShader.fx` as fixed function states, `Modules\player\xboxScenePlayer.cpp` draws the scenes
+* The textures of each scene folder are packed by `Xbox\BuildTextureBundles.ps1` into `textures.xpr` (DXT1, or DXT5 with transparency) with the Bundler of the XDK, as part of the build; the demo loads and unloads them at the load points of the PSP release (`TestDemo.cpp`), and the scenes' meshes and animation stay loaded
+* The music plays from `BarbieData\music\suicidebarbie.wma` (WMA 2 at 160 kbit/s, decoded by the XDK on a thread of its own, `Modules\player\xboxMusicPlayer.cpp`), which is committed; `Xbox\EncodeMusic.ps1` makes it again from the WAV file with ffmpeg
+* The bloom reads the back buffer as a texture and replaces the passes of `ScreenEffects.fx` with texture stages (`Modules\player\xboxScreenEffects.cpp`)
+
+
 #### Exporting the assets
 The exported DX9 data is committed, so this is only needed after changing a scene (`.fbx`, `.props` or textures) or the intro frames.
 * `Tools\ImportScene` is the exporter of the original repository ported to the FBX SDK 2020.3, for DX9 only; it exports every scene as the original did, apart from the details below

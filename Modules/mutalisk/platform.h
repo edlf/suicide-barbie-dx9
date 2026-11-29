@@ -3,7 +3,9 @@
 
 #include "cfg.h"
 
-#if defined WIN32
+#if defined _XBOX
+#  include "xboxPlatform.h"
+#elif defined WIN32
 #  include "dx9Platform.h"
 #else
   MUTALISK_NOT_IMPLEMENTED("Platform not supported");

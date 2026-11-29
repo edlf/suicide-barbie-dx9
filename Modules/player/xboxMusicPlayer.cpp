@@ -1,0 +1,347 @@
+// MusicPlayer on the Xbox: the track as WMA (BarbieData\music\suicidebarbie.wma, Xbox\EncodeMusic.ps1),
+// decoded by the XDK's WMA decoder into a DirectSound stream.
+//
+// A thread of its own owns the decoder and the stream: it seeks, decodes into a few packets and keeps them
+// queued. play() and stop() only leave it a request, and position() reads what it reports, so decoding never
+// holds up a frame. The position is the start plus the bytes played, and within the packet playing now,
+// the time since the last packet completed.
+
+#include "MusicPlayer.h"
+
+#include <stdexcept>
+#include <vector>
+
+namespace mutalisk
+{
+
+namespace
+{
+  unsigned const PacketCount = 4;
+  // about 0.19 seconds of 44.1 kHz stereo each
+  DWORD const PacketBytes = 32768;
+  DWORD const LookaheadBytes = 64 * 1024;
+
+  enum Request { NoRequest, PlayRequest, StopRequest };
+
+  class Lock
+  {
+  public:
+    explicit Lock(CRITICAL_SECTION& section) : mSection(section) { EnterCriticalSection(&mSection); }
+    ~Lock() { LeaveCriticalSection(&mSection); }
+  private:
+    Lock& operator= (Lock const&);
+    CRITICAL_SECTION& mSection;
+  };
+}
+
+struct MusicPlayer::Stream
+{
+  Stream()
+  : sound(0), stream(0), decoder(0), thread(0), wake(0), quit(false)
+  , bytesPerSecond(0), blockAlign(0), durationSeconds(0.0)
+  , request(NoRequest), requestedSeconds(0.0)
+  , playing(false), startSeconds(0.0), playedBytes(0)
+  , active(false), ended(false), skipBytes(0)
+  {
+    InitializeCriticalSection(&lock);
+    QueryPerformanceFrequency(&frequency);
+    playedAt.QuadPart = 0;
+    buffers.resize(PacketCount * PacketBytes);
+    for(unsigned q = 0; q < PacketCount; ++q)
+    {
+      status[q] = XMEDIAPACKET_STATUS_SUCCESS;
+      sizes[q] = 0;
+      queued[q] = false;
+    }
+  }
+
+  ~Stream()
+  {
+    if(thread)
+    {
+      quit = true;
+      SetEvent(wake);
+      WaitForSingleObject(thread, INFINITE);
+      CloseHandle(thread);
+    }
+    if(wake)
+      CloseHandle(wake);
+    if(stream)
+    {
+      stream->Flush();
+      stream->Release();
+    }
+    if(decoder)
+      decoder->Release();
+    if(sound)
+      sound->Release();
+    DeleteCriticalSection(&lock);
+  }
+
+  // the thread's loop: requests first, then keep the packets queued
+  void work()
+  {
+    while(!quit)
+    {
+      WaitForSingleObject(wake, 5);
+
+      Request taken;
+      double seconds;
+      {
+        Lock locked(lock);
+        taken = request;
+        seconds = requestedSeconds;
+        request = NoRequest;
+      }
+      if(taken != NoRequest)
+      {
+        stream->Flush();
+        DirectSoundDoWork();
+        for(unsigned q = 0; q < PacketCount; ++q)
+          queued[q] = false;
+        active = false;
+        if(taken == PlayRequest)
+          start(seconds);
+      }
+      if(active)
+        refill();
+      DirectSoundDoWork();
+    }
+  }
+
+  // seeks to a packet of the file before the time, then skips the decoded samples up to it
+  void start(double seconds)
+  {
+    DWORD const wanted = static_cast<DWORD>(seconds * 1000.0);
+    DWORD actual = 0;
+    if(FAILED(decoder->SeekToTime(wanted, &actual)) || actual > wanted)
+    {
+      decoder->SeekToTime(0, &actual);
+      actual = 0;
+    }
+    skipBytes = static_cast<DWORD>((seconds - actual / 1000.0) * bytesPerSecond) / blockAlign * blockAlign;
+    ended = false;
+    active = true;
+    Lock locked(lock);
+    playedBytes = 0;
+    QueryPerformanceCounter(&playedAt);
+  }
+
+  // fills one packet with decoded samples; false at the end of the track
+  bool decode(unsigned char* buffer, DWORD& size)
+  {
+    size = 0;
+    while(size < PacketBytes)
+    {
+      DWORD got = 0;
+      XMEDIAPACKET packet;
+      ZeroMemory(&packet, sizeof(packet));
+      packet.pvBuffer = buffer + size;
+      packet.dwMaxSize = PacketBytes - size;
+      packet.pdwCompletedSize = &got;
+      if(FAILED(decoder->Process(NULL, &packet)) || got == 0)
+        return size > 0;
+      if(skipBytes > 0)
+      {
+        DWORD const skipped = (got < skipBytes) ? got : skipBytes;
+        memmove(buffer + size, buffer + size + skipped, got - skipped);
+        skipBytes -= skipped;
+        got -= skipped;
+      }
+      size += got;
+    }
+    return true;
+  }
+
+  void refill()
+  {
+    bool anyQueued = false;
+    for(unsigned q = 0; q < PacketCount; ++q)
+    {
+      if(queued[q] && status[q] == XMEDIAPACKET_STATUS_PENDING)
+      {
+        anyQueued = true;
+        continue;
+      }
+      if(queued[q])
+      {
+        queued[q] = false;
+        Lock locked(lock);
+        playedBytes += sizes[q];
+        QueryPerformanceCounter(&playedAt);
+      }
+      if(ended)
+        continue;
+
+      unsigned char* const buffer = &buffers[q * PacketBytes];
+      if(!decode(buffer, sizes[q]))
+        ended = true;
+      if(sizes[q] == 0)
+        continue;
+
+      status[q] = XMEDIAPACKET_STATUS_PENDING;
+      XMEDIAPACKET packet;
+      ZeroMemory(&packet, sizeof(packet));
+      packet.pvBuffer = buffer;
+      packet.dwMaxSize = sizes[q];
+      packet.pdwStatus = &status[q];
+      if(SUCCEEDED(stream->Process(&packet, NULL)))
+      {
+        queued[q] = true;
+        anyQueued = true;
+      }
+    }
+    if(ended && !anyQueued)
+    {
+      active = false;
+      Lock locked(lock);
+      playing = false;
+    }
+  }
+
+  static DWORD WINAPI entry(LPVOID context)
+  {
+    static_cast<Stream*>(context)->work();
+    return 0;
+  }
+
+  LPDIRECTSOUND sound;
+  LPDIRECTSOUNDSTREAM stream;
+  XWmaFileMediaObject* decoder;
+  HANDLE thread;
+  HANDLE wake;
+  volatile bool quit;
+  CRITICAL_SECTION lock;
+  LARGE_INTEGER frequency;
+
+  DWORD bytesPerSecond;
+  DWORD blockAlign;
+  double durationSeconds;
+
+  // under the lock: the request of play() or stop()
+  Request request;
+  double requestedSeconds;
+  // under the lock: what position() reads
+  bool playing;
+  double startSeconds;
+  DWORD playedBytes;
+  LARGE_INTEGER playedAt;
+
+  // the thread's own
+  bool active;
+  bool ended;
+  DWORD skipBytes;
+  std::vector<unsigned char> buffers;
+  DWORD status[PacketCount];
+  DWORD sizes[PacketCount];
+  bool queued[PacketCount];
+};
+
+MusicPlayer::MusicPlayer()
+: mStream(0)
+{
+}
+
+MusicPlayer::~MusicPlayer()
+{
+  delete mStream;
+}
+
+void MusicPlayer::load(std::string const& path)
+{
+  delete mStream;
+  mStream = 0;
+  std::auto_ptr<Stream> stream(new Stream());
+
+  WAVEFORMATEX compressed;
+  if(FAILED(WmaCreateDecoderEx(path.c_str(), NULL, FALSE, LookaheadBytes, 1, 0, &compressed, &stream->decoder)))
+    throw std::runtime_error("cannot open the music: " + path);
+  WMAXMOFileHeader header;
+  if(FAILED(stream->decoder->GetFileHeader(&header)))
+    throw std::runtime_error("cannot read the music's header: " + path);
+
+  // the decoder gives 16 bit samples
+  WAVEFORMATEX format;
+  ZeroMemory(&format, sizeof(format));
+  format.wFormatTag = WAVE_FORMAT_PCM;
+  format.nChannels = static_cast<WORD>(header.dwNumChannels);
+  format.nSamplesPerSec = header.dwSampleRate;
+  format.wBitsPerSample = 16;
+  format.nBlockAlign = static_cast<WORD>(format.nChannels * 2);
+  format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
+  stream->bytesPerSecond = format.nAvgBytesPerSec;
+  stream->blockAlign = format.nBlockAlign;
+  stream->durationSeconds = header.dwDuration / 1000.0;
+
+  if(FAILED(DirectSoundCreate(NULL, &stream->sound, NULL)))
+    throw std::runtime_error("cannot open DirectSound for: " + path);
+  DSSTREAMDESC description;
+  ZeroMemory(&description, sizeof(description));
+  description.dwMaxAttachedPackets = PacketCount;
+  description.lpwfxFormat = &format;
+  if(FAILED(DirectSoundCreateStream(&description, &stream->stream)))
+    throw std::runtime_error("cannot create a sound stream for: " + path);
+
+  stream->wake = CreateEvent(NULL, FALSE, FALSE, NULL);
+  stream->thread = CreateThread(NULL, 0, &Stream::entry, stream.get(), 0, NULL);
+  if(!stream->wake || !stream->thread)
+    throw std::runtime_error("cannot start the music thread for: " + path);
+  mStream = stream.release();
+}
+
+void MusicPlayer::play(double fromSeconds)
+{
+  if(!mStream)
+    return;
+  Lock locked(mStream->lock);
+  if(fromSeconds < 0.0 || (mStream->durationSeconds > 0.0 && fromSeconds >= mStream->durationSeconds))
+  {
+    mStream->request = StopRequest;
+    mStream->playing = false;
+  }
+  else
+  {
+    mStream->request = PlayRequest;
+    mStream->requestedSeconds = fromSeconds;
+    mStream->playing = true;
+    mStream->startSeconds = fromSeconds;
+    mStream->playedBytes = 0;
+    QueryPerformanceCounter(&mStream->playedAt);
+  }
+  SetEvent(mStream->wake);
+}
+
+void MusicPlayer::stop()
+{
+  if(!mStream)
+    return;
+  Lock locked(mStream->lock);
+  if(!mStream->playing && mStream->request != PlayRequest)
+    return;
+  mStream->request = StopRequest;
+  mStream->playing = false;
+  SetEvent(mStream->wake);
+}
+
+bool MusicPlayer::isPlaying() const
+{
+  if(!mStream)
+    return false;
+  Lock locked(mStream->lock);
+  return mStream->playing;
+}
+
+double MusicPlayer::position() const
+{
+  if(!mStream)
+    return 0.0;
+  Lock locked(mStream->lock);
+  LARGE_INTEGER now;
+  QueryPerformanceCounter(&now);
+  double const sinceLastPacket = static_cast<double>(now.QuadPart - mStream->playedAt.QuadPart) / mStream->frequency.QuadPart;
+  double const packetSeconds = static_cast<double>(PacketBytes) / mStream->bytesPerSecond;
+  double const intoPacket = (sinceLastPacket < packetSeconds) ? sinceLastPacket : packetSeconds;
+  return mStream->startSeconds + static_cast<double>(mStream->playedBytes) / mStream->bytesPerSecond + intoPacket;
+}
+
+} // namespace mutalisk

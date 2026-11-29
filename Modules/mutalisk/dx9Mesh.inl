@@ -20,7 +20,7 @@ template <typename In> In& operator>> (In& i, dx9_mesh& data)
 
     // dx9_mesh
     data.fvfVertexDecl = i.readDword();
-    data.primitiveType = static_cast<D3DPRIMITIVETYPE>(i.readDword());
+    data.primitiveType = static_cast<dx9_mesh::primitive_type>(i.readDword());
     if( i.readBool() )
     {
       data.skinInfo = new skin_info;

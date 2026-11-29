@@ -3,7 +3,11 @@
 
 #include "common.h"
 #include "mesh.h"
-#include <d3d9.h>
+#if defined _XBOX
+#  include <xtl.h>
+#else
+#  include <d3d9.h>
+#endif
 
 namespace mutalisk { namespace data
 {
@@ -12,8 +16,16 @@ namespace mutalisk { namespace data
   {
     enum { Version = 0x0102 };
 
+#if defined _XBOX
+    // Warning: the files hold the Direct3D 9 value, and the Xbox D3DPRIMITIVETYPE numbers the types differently.
+    typedef unsigned int primitive_type;
+    enum { Dx9TriangleList = 4 };
+#else
+    typedef D3DPRIMITIVETYPE primitive_type;
+#endif
+
     unsigned int fvfVertexDecl;
-    D3DPRIMITIVETYPE primitiveType;
+    primitive_type primitiveType;
     skin_info* skinInfo;  // $HACK
 
     // memory management

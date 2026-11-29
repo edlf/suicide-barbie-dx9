@@ -53,6 +53,7 @@ namespace mutant
           mutant::sel2nd<clip_pair_t>()
         )
       );
+      std::for_each( mHierarchies.begin(), mHierarchies.end(), mutant::deleter<anim_hierarchy*>() );
     }
 
     // clips
@@ -106,7 +107,8 @@ namespace mutant
 
     // hierarchies
     void insert_hierarchy( std::auto_ptr<anim_hierarchy> hier ) {
-      mHierarchies.insert( hier.release() );
+      if( mHierarchies.insert( hier.get() ).second )
+        hier.release();
     }
 
     anim_hierarchy& hierarchy( std::string const& name ) const {

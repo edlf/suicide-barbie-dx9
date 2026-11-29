@@ -35,6 +35,12 @@ struct Repository
 
 	}
 
+	~Repository()
+	{
+		for(NamedEffectsT::iterator i = mEffects.begin(); i != mEffects.end(); ++i)
+			delete i->first;
+	}
+
 public:
 	IndexT getIndexByName(std::string const& name) const
 	{
@@ -66,6 +72,9 @@ public:
 	}
 
 private:
+	Repository(Repository const&);
+	Repository& operator=(Repository const&);
+
 	typedef std::pair<BaseEffect*, std::vector<std::string> >  EffectWithNamesT;
 	typedef std::vector<EffectWithNamesT>            NamedEffectsT;
 	NamedEffectsT  mEffects;

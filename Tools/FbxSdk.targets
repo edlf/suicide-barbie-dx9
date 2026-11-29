@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Imported after Microsoft.Cpp.targets, which sets BuildDependsOn: without the FBX SDK the build of the project
+     is replaced by a warning, so the projects that depend on it still build. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Condition="'$(FbxSdkFound)'!='true'">
+    <BuildDependsOn>SkipWithoutFbxSdk</BuildDependsOn>
+  </PropertyGroup>
+  <Target Name="SkipWithoutFbxSdk">
+    <Warning Text="$(ProjectName) is not built: the Autodesk FBX SDK 2020.3 was not found in '$(FbxSdkDir)'. Install it, or set FBX_SDK_DIR to its folder. Only exporting the assets needs it." />
+  </Target>
+</Project>

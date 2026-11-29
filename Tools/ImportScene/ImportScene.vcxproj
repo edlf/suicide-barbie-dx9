@@ -35,6 +35,7 @@
     <ClCompile Include="ExportAnimation.cpp" />
     <ClCompile Include="ExportMeshes.cpp" />
     <ClCompile Include="ExportNames.cpp" />
+    <ClCompile Include="ExportNormals.cpp" />
     <ClCompile Include="ExportProperties.cpp" />
     <ClCompile Include="ExportScene.cpp" />
     <ClInclude Include="Export.h" />
@@ -109,5 +110,6 @@
     <ClCompile Include="$(SolutionDir)ThirdParty\lua-5.5.1\src\lzio.c"><CompileAs>CompileAsC</CompileAs><WarningLevel>Level1</WarningLevel></ClCompile>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Import Project="..\FbxSdk.targets" />
   <Import Project="..\..\packages\Microsoft.DXSDK.D3DX.9.29.952.8\build\native\Microsoft.DXSDK.D3DX.targets" Condition="Exists('..\..\packages\Microsoft.DXSDK.D3DX.9.29.952.8\build\native\Microsoft.DXSDK.D3DX.targets')" />
 </Project>

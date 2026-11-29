@@ -157,8 +157,9 @@ void processAnimatedProperties(FbxNode* node, FbxAnimLayer* layer, OutputScene::
     if(!property.GetFlag(FbxPropertyFlags::eUserDefined) && !visibility)
       continue;
 
+    // a curve node without curves is a take channel without keys in the FBX 6 file, the original exported it as zeros
     FbxAnimCurveNode* curves = property.GetCurveNode(layer);
-    if(!curves || curves->GetCurveCount(0) == 0)
+    if(!curves)
       continue;
 
     unsigned componentCount = 0;

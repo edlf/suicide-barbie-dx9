@@ -7,23 +7,27 @@ Any key skips the intro. Unlike on PSP it plays after loading has finished, not 
 
 #### Requirements
 * Visual Studio 2022 (v143 toolset) with a Windows 10 or 11 SDK
-* D3DX9 comes from the `Microsoft.DXSDK.D3DX` NuGet package; restore packages before the first build
+* D3DX9 comes from the `Microsoft.DXSDK.D3DX` NuGet package; Visual Studio restores it on the first build, from the command line run `msbuild ScenePlayer_2022.sln -t:restore -p:RestorePackagesConfig=true` first
+* Only for exporting the assets: the [Autodesk FBX SDK 2020.3](https://aps.autodesk.com/developer/overview/fbx-sdk) (under Autodesk's own licence, so it is not included), installed in its default folder or pointed to by `FBX_SDK_DIR`. Without it `ImportScene` and `ConvertFbx` are skipped with a warning and the demo still builds
 * Build `ScenePlayer_2022.sln` (x86); output goes to `build/<configuration>`, and the demo runs from the `BarbieData` folder
+* The solution builds the asset tools first, as x64 programs in `build\tools`: `ImportScene`, `CompressIntroAnim` and `ConvertFbx`
+* Lua 5.5.1, used by the player and the exporter for the `.props` files, is in `ThirdParty`
 
 
 #### Exporting the assets
-The exported DX9 data is committed, so this is only needed after changing a scene (`.fbx`, `.props` or textures).
-The exporter is not part of this repository: it is `Tools\bin\ImportScene.exe` of the original repository.
-* `BarbieData\exportTools.bat` looks for it in a checkout of the original next to this one (`..\suicide-barbie`); set `MUTALISK_TOOLS` to its `Tools\bin` folder otherwise
-* `BarbieData\goDx9.bat` exports every scene, `BarbieData\buildSceneDx9.bat beer\beer1` a single one, and each scene folder's `goDx9.bat` works on its own too
+The exported DX9 data is committed, so this is only needed after changing a scene (`.fbx`, `.props` or textures) or the intro frames.
+* `Tools\ImportScene` is the exporter of the original repository ported to the FBX SDK 2020.3, for DX9 only; it exports every scene as the original did, apart from the details below
+* `Tools\CompressIntroAnim` packs the intro logo frames (`BarbieData\intro\logo`) into `loop128.bin` and `loop16.bin`
+* `BarbieData\exportTools.bat` finds the tools in `build\tools`; set `MUTALISK_TOOLS` to use them from another folder
+* `BarbieData\goDx9.bat` exports every scene and the intro, `BarbieData\buildSceneDx9.bat beer\beer1` a single folder, and each folder's `goDx9.bat` works on its own too
 * The exporter writes a log next to each scene (`<scene>.fbx.out`); the scripts stop with an error when a scene file is not produced
-* Exporting a scene that has lights changes a few bytes in its `.msk` on every run, because the exporter leaves some light fields uninitialised
+* The PSP image converter of the original is not needed for DX9
+* Compared with the committed data, a fresh export differs in: rotation keys where the old FBX SDK computed slightly inaccurate quaternions, the normals of the three meshes whose FBX files have none (`GlassWindow`, and `polySurface1` and `polySurface2` of `mix2`), and light and material fields the old exporter left uninitialised
 
 
 #### Opening the scenes in Blender
 The scenes are FBX 6.1, which Blender does not import. `Tools\ConvertFbx` rewrites them as binary FBX 7.4 with the FBX SDK, changing nothing else.
-* Build `Tools\ConvertFbx\ConvertFbx.vcxproj` (x64, needs the FBX SDK 2020.3 like `Tools\ImportScene`); it goes to `build\tools`
-* `BarbieData\convertFbx.bat` writes `<scene>.fbx74.fbx` next to every scene; these are not committed
+* `BarbieData\convertFbx.bat` writes `<scene>.fbx74.fbx` next to every scene
 * `BarbieData\checkFbxRoundTrip.ps1` exports every scene with `build\tools\ImportScene.exe` from the original and from the FBX 7.4 file, in a copy of `BarbieData`, and fails if any DX9 file differs: `powershell -ExecutionPolicy Bypass -File BarbieData\checkFbxRoundTrip.ps1`
 * The `.props` files stay as they are: Blender does not see the shader, blend and wrap settings they hold
 * Only the exporter in `Tools\ImportScene` reads FBX 7.4; the original `ImportScene.exe` of 2006 does not

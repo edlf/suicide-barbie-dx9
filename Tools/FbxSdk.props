@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Autodesk FBX SDK 2020.3, installed separately; set FBX_SDK_DIR when it is somewhere else.
-     It is used as a DLL, so its own zlib does not clash with the one of the demo. -->
+     It is used as a DLL, so its own zlib does not clash with the one of the demo.
+     Without it the project is skipped with a warning (see FbxSdk.targets), so the demo still builds. -->
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <FbxSdkDir Condition="'$(FBX_SDK_DIR)'!=''">$(FBX_SDK_DIR)</FbxSdkDir>
     <FbxSdkDir Condition="'$(FbxSdkDir)'==''">$(ProgramW6432)\Autodesk\FBX\FBX SDK\2020.3.11</FbxSdkDir>
     <FbxSdkLibDir>$(FbxSdkDir)\lib\x64\$(Configuration.ToLower())</FbxSdkLibDir>
+    <FbxSdkFound Condition="Exists('$(FbxSdkDir)\include\fbxsdk.h') And Exists('$(FbxSdkLibDir)\libfbxsdk.dll')">true</FbxSdkFound>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -17,10 +19,7 @@
       <AdditionalDependencies>libfbxsdk.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
-  <Target Name="CheckFbxSdk" BeforeTargets="ClCompile">
-    <Error Condition="!Exists('$(FbxSdkDir)\include\fbxsdk.h')" Text="The Autodesk FBX SDK 2020.3 was not found in '$(FbxSdkDir)'. Install it, or set FBX_SDK_DIR to its folder." />
-  </Target>
-  <ItemGroup>
+  <ItemGroup Condition="'$(FbxSdkFound)'=='true'">
     <CopyFileToFolders Include="$(FbxSdkLibDir)\libfbxsdk.dll" />
   </ItemGroup>
 </Project>

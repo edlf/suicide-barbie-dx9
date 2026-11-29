@@ -12,7 +12,8 @@ namespace
 {
   size_t const VecQuatVecComponents = 3 + 4 + 3;
 
-  // Evaluates an animation curve the way the FBX 2006 take nodes did: without keys the default value applies.
+  // Evaluates an animation curve the way the FBX 2006 take nodes did: without keys the default value applies,
+  // and exactly on a key that ends a constant segment the value of that segment still holds.
   struct CurveSampler
   {
     FbxAnimCurve* curve;
@@ -25,6 +26,12 @@ namespace
     {
       if(!curve || curve->KeyGetCount() == 0)
         return defaultValue;
+
+      double const keyPosition = curve->KeyFind(time, &lastKey);
+      int const key = static_cast<int>(keyPosition);
+      bool const onKey = keyPosition == static_cast<double>(key);
+      if(onKey && key > 0 && curve->KeyGetInterpolation(key - 1) == FbxAnimCurveDef::eInterpolationConstant)
+        return curve->KeyGetValue(key - 1);
       return curve->Evaluate(time, &lastKey);
     }
   };
@@ -60,13 +67,22 @@ namespace
     }
   }
 
-  // q and -q are the same rotation, but the keys are interpolated, so the sign has to be the one the FBX 2006 SDK gave: w >= 0
+  FbxQuaternion negated(FbxQuaternion const& quaternion)
+  {
+    return FbxQuaternion(-quaternion[0], -quaternion[1], -quaternion[2], -quaternion[3]);
+  }
+
+  // q and -q are the same rotation, but the keys are interpolated, so the sign has to be the one the FBX 2006 SDK gave:
+  // w is never negative, and when w is only rounding noise (half turns) the first non-zero of x, y and z is positive
   FbxQuaternion rotationQuaternion(FbxAMatrix const& rotation)
   {
+    double const roundingNoise = 1e-6;
     FbxQuaternion const quaternion = rotation.GetQ();
-    if(quaternion[3] >= 0.0)
-      return quaternion;
-    return FbxQuaternion(-quaternion[0], -quaternion[1], -quaternion[2], -quaternion[3]);
+    int const order[] = { 3, 0, 1, 2 };
+    for(int component : order)
+      if(fabs(quaternion[component]) > roundingNoise)
+        return (quaternion[component] < 0.0) ? negated(quaternion) : quaternion;
+    return quaternion;
   }
 
   // the sample times of the original exporter: every 1/30 s from the start up to and including the end.

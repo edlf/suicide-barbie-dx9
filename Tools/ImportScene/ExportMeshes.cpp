@@ -85,7 +85,7 @@ namespace
       if(colors->GetMappingMode() == FbxLayerElement::eByControlPoint)
         value = colors->GetDirectArray().GetAt(elementIndex(colors, mesh.GetPolygonVertex(polygon, corner)));
       else if(colors->GetMappingMode() == FbxLayerElement::eByPolygonVertex)
-        value = colors->GetDirectArray().GetAt(elementIndex(colors, polygon * PolygonSize + corner));
+        value = colors->GetDirectArray().GetAt(elementIndex(colors, mesh.GetPolygonVertexIndex(polygon) + corner));
     }
     // D3DCOLOR is stored as BGRA
     color = mutalisk::data::colorRGBAtoDWORD(static_cast<float>(value.mBlue), static_cast<float>(value.mGreen),
@@ -149,8 +149,52 @@ namespace
     return 0;
   }
 
+  struct Triangle
+  {
+    int polygon;
+    int corners[PolygonSize];
+  };
+  typedef std::vector<Triangle> TrianglesT;
+
+  // The triangulation of the FBX SDK the demo data was made with (the "legacy" one of the current SDK, which refuses some
+  // of the meshes): a strip that zig-zags between the front and the back of the polygon, (0 1 2) (2 3 0) (0 3 n-1) (3 4 n-1) ...
+  void triangulatePolygon(int polygon, int cornerCount, TrianglesT& triangles)
+  {
+    if(cornerCount < 3)
+      return;
+    Triangle const first = { polygon, { 0, 1, 2 } };
+    triangles.push_back(first);
+
+    int front = 2;
+    int back = cornerCount;
+    for(int step = 1; step < cornerCount - 2; ++step)
+    {
+      bool const advanceFront = (step % 2) == 1;
+      if(advanceFront)
+      {
+        Triangle const triangle = { polygon, { front, front + 1, back % cornerCount } };
+        triangles.push_back(triangle);
+        ++front;
+      }
+      else
+      {
+        Triangle const triangle = { polygon, { back % cornerCount, front, back - 1 } };
+        triangles.push_back(triangle);
+        --back;
+      }
+    }
+  }
+
+  TrianglesT triangulate(FbxMesh const& mesh)
+  {
+    TrianglesT triangles;
+    for(int polygon = 0; polygon < mesh.GetPolygonCount(); ++polygon)
+      triangulatePolygon(polygon, mesh.GetPolygonSize(polygon), triangles);
+    return triangles;
+  }
+
   // every unique combination of material and texture becomes a subset of the mesh
-  void processMaterials(FbxNode* node, FbxMesh* mesh, std::vector<OutputSkinnedMesh::IndexT> const& indices,
+  void processMaterials(FbxNode* node, FbxMesh* mesh, TrianglesT const& triangles, std::vector<OutputSkinnedMesh::IndexT> const& indices,
     OutputScene::MaterialsT& materials, OutputSkinnedMesh::SubsetsT* subsets)
   {
     if(mesh->GetLayerCount() == 0)
@@ -178,8 +222,9 @@ namespace
     if(subsets)
       subsets->clear();
 
-    for(int polygon = 0; polygon < mesh->GetPolygonCount(); ++polygon)
+    for(size_t triangle = 0; triangle < triangles.size(); ++triangle)
     {
+      int const polygon = triangles[triangle].polygon;
       int const materialIndex = materialElement->GetIndexArray().GetAt((std::min)(polygon, materialIndexCount - 1));
       int const textureIndex = textureElement ? textureElement->GetIndexArray().GetAt((std::min)(polygon, textureIndexCount - 1)) : -1;
 
@@ -202,13 +247,13 @@ namespace
       if(subsets)
       {
         OutputSkinnedMesh::Subset& subset = (*subsets)[combinations[key]];
-        for(int corner = 0; corner < (std::min)(PolygonSize, mesh->GetPolygonSize(polygon)); ++corner)
-          subset.indices.push_back(indices[polygon * PolygonSize + corner]);
+        for(int corner = 0; corner < PolygonSize; ++corner)
+          subset.indices.push_back(indices[triangle * PolygonSize + corner]);
       }
     }
   }
 
-  OutputSkinnedMesh& processMeshResource(FbxNode* node, FbxMesh* triangulated, FbxMesh* original)
+  OutputSkinnedMesh& processMeshResource(FbxNode* node, FbxMesh* mesh, TrianglesT const& triangles)
   {
     std::string const resourceName = node->GetName();
     FbxVector4 const pivot = getPivot(node);
@@ -223,32 +268,32 @@ namespace
     result.source = resourceName;
     result.name = nodeBaseName(resourceName);
 
-    FbxLayer* layer = (triangulated->GetLayerCount() > 0) ? triangulated->GetLayer(0) : 0;
+    FbxLayer* layer = (mesh->GetLayerCount() > 0) ? mesh->GetLayer(0) : 0;
     FbxLayerElementNormal const* normals = layer ? layer->GetNormals() : 0;
     FbxLayerElementVertexColor const* colors = layer ? layer->GetVertexColors() : 0;
     FbxLayerElementUV const* uvs = layer ? layer->GetUVs() : 0;
     result.hasVertexColor = colors != 0;
 
-    // the triangulation keeps the control points, so the skin of the original mesh still applies
-    FbxSkin const* skin = skinOf(*original);
-    int const polygonCount = triangulated->GetPolygonCount();
-    result.indices.assign(polygonCount * PolygonSize, 0);
+    FbxSkin const* skin = skinOf(*mesh);
+    result.indices.assign(triangles.size() * PolygonSize, 0);
 
     std::map<OutputSkinnedMesh::Vertex, int, VertexLess> uniqueVertices;
-    for(int polygon = 0; polygon < polygonCount; ++polygon)
+    for(size_t triangle = 0; triangle < triangles.size(); ++triangle)
     {
-      for(int corner = 0; corner < (std::min)(PolygonSize, triangulated->GetPolygonSize(polygon)); ++corner)
+      int const polygon = triangles[triangle].polygon;
+      for(int vertexIndex = 0; vertexIndex < PolygonSize; ++vertexIndex)
       {
+        int const corner = triangles[triangle].corners[vertexIndex];
         OutputSkinnedMesh::Vertex vertex;
-        samplePosition(vertex.pos, *triangulated, polygon, corner, pivot);
-        sampleNormal(vertex.normal, *triangulated, normals, polygon, corner);
-        sampleUv(vertex.uvw, *triangulated, uvs, polygon, corner);
-        sampleColor(vertex.color, *triangulated, colors, polygon, corner);
-        sampleWeights(vertex.weights, skin, triangulated->GetPolygonVertex(polygon, corner));
+        samplePosition(vertex.pos, *mesh, polygon, corner, pivot);
+        sampleNormal(vertex.normal, *mesh, normals, polygon, corner);
+        sampleUv(vertex.uvw, *mesh, uvs, polygon, corner);
+        sampleColor(vertex.color, *mesh, colors, polygon, corner);
+        sampleWeights(vertex.weights, skin, mesh->GetPolygonVertex(polygon, corner));
 
         std::pair<std::map<OutputSkinnedMesh::Vertex, int, VertexLess>::iterator, bool> const inserted =
           uniqueVertices.insert(std::make_pair(vertex, static_cast<int>(uniqueVertices.size())));
-        result.indices[polygon * PolygonSize + corner] = processIndex(inserted.first->second);
+        result.indices[triangle * PolygonSize + vertexIndex] = processIndex(inserted.first->second);
       }
     }
     result.vertices.resize(uniqueVertices.size());
@@ -256,7 +301,7 @@ namespace
       result.vertices[it->second] = it->first;
 
     OutputScene::MaterialsT unused;
-    processMaterials(node, triangulated, result.indices, unused, &result.subsets);
+    processMaterials(node, mesh, triangles, result.indices, unused, &result.subsets);
 
     if(skin)
     {
@@ -451,32 +496,21 @@ OutputTexture* processTextureResource(std::string const& resourceName)
 void processMesh(FbxNode* node)
 {
   FbxMesh* mesh = static_cast<FbxMesh*>(node->GetNodeAttribute());
-  FbxGeometryConverter converter(gExport.fbxManager);
-  // the legacy triangulation splits polygons along the same diagonals as the FBX SDK the demo data was made with,
-  // but it refuses some meshes the current one handles
-  bool const legacyTriangulation = true;
-  FbxMesh* triangulated = FbxCast<FbxMesh>(converter.Triangulate(mesh, false, legacyTriangulation));
-  if(!triangulated)
-    triangulated = FbxCast<FbxMesh>(converter.Triangulate(mesh, false, !legacyTriangulation));
-  if(!triangulated)
-  {
-    warning(std::string("Couldn't triangulate ") + node->GetName());
-    return;
-  }
+  // some meshes carry an empty normal layer, which the old FBX SDK filled in on import
+  FbxLayerElementNormal const* normals = mesh->GetLayer(0) ? mesh->GetLayer(0)->GetNormals() : 0;
+  if(normals && normals->GetDirectArray().GetCount() == 0)
+    generateSmoothedNormals(*mesh);
 
+  TrianglesT const triangles = triangulate(*mesh);
   OutputScene::Actor actor;
-  actor.mesh = &processMeshResource(node, triangulated, mesh);
-  processMaterials(node, triangulated, actor.mesh->indices, actor.materials, 0);
+  actor.mesh = &processMeshResource(node, mesh, triangles);
+  processMaterials(node, mesh, triangles, actor.mesh->indices, actor.materials, 0);
   if(actor.mesh->subsets.size() != actor.materials.size())
     warning("Mesh subset count and actor material count doesn't match.");
   processProperties(node, actor.properties);
   actor.node = node;
   applyProperties(actor, actor.properties);
   gExport.scene.actors.push_back(actor);
-
-  // a mesh that was triangles already comes back as it is
-  if(triangulated != mesh)
-    triangulated->Destroy();
 }
 
 void saveMeshes()

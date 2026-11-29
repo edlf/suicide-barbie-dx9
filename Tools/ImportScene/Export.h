@@ -202,6 +202,10 @@ namespace mutalisk
   void applyProperties(OutputScene::Actor& actor, OutputScene::Properties& properties);
   void readSceneSettings(std::string const& sceneFileName);
 
+  // ExportNormals.cpp
+  // fills the normal layer from the polygons, keeping the hard edges of the edge smoothing
+  void generateSmoothedNormals(fbxsdk::FbxMesh& mesh);
+
   // ExportMeshes.cpp
   void processMesh(fbxsdk::FbxNode* node);
   OutputTexture* processTextureResource(std::string const& resourceName);

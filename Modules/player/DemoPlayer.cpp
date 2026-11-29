@@ -114,12 +114,15 @@ unsigned gRenderJobIndex = 0;
 
 void BaseDemoPlayer::draw(Scene const& scene, OnDrawT onDraw, float timeScale)
 {
+  // some scenes have no DX9 data yet (e.g. the ending background)
+  if(!scene.renderable)
+    return;
+
   if(mPhase == UpdatePhase)
   {
     if(scene.startTime <= 0.0f)
       scene.startTime = time();
 
-    ASSERT(scene.renderable);
     mutalisk::update(*scene.renderable, (time() - scene.startTime) * timeScale);
     mutalisk::process(*scene.renderable);
     renderContext.znear = scene.znear;

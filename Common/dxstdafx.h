@@ -26,7 +26,6 @@
 
 // #define DXUT_AUTOLIB to automatically include the libs needed for DXUT 
 #ifdef DXUT_AUTOLIB
-#pragma comment( lib, "dxerr.lib" )
 #pragma comment( lib, "dxguid.lib" )
 #if defined(DEBUG) || defined(_DEBUG)
 #pragma comment( lib, "d3dx9d.lib" )
@@ -70,11 +69,6 @@
 #include <d3d9.h>
 #include <d3dx9.h>
 
-// DirectSound includes
-#include <mmsystem.h>
-#include <mmreg.h>
-#include <dsound.h>
-
 // strsafe.h deprecates old unsecure string functions.  If you 
 // really do not want to it to (not recommended), then uncomment the next line 
 //#define STRSAFE_NO_DEPRECATE
@@ -95,10 +89,8 @@
 #include "DXUT.h"
 #include "DXUTmisc.h"
 #include "DXUTenum.h"
-#include "DXUTmesh.h"
 #include "DXUTgui.h"
 #include "DXUTsettingsDlg.h"
-#include "DXUTSound.h"
 #include "DXUTRes.h"
 
 #if defined(DEBUG) || defined(_DEBUG)

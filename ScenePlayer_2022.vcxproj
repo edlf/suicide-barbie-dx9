@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32"><Configuration>Debug</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{9C04CC2D-C188-4443-A185-CB0BCA6ED98D}</ProjectGuid>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)build/$(Configuration)/</OutDir>
+    <IntDir>$(SolutionDir)build/obj/$(ProjectName)/$(Configuration)/</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile><PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions><RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary><Optimization>Disabled</Optimization></ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile><PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions><RuntimeLibrary>MultiThreaded</RuntimeLibrary><Optimization>MaxSpeed</Optimization></ClCompile>
+  </ItemDefinitionGroup>
+  <PropertyGroup>
+    <TargetName>ScenePlayer</TargetName>
+    <GenerateManifest>false</GenerateManifest>
+    <!-- scene paths are relative to the data folder -->
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)BarbieData</LocalDebuggerWorkingDirectory>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)Common;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>dxguid.lib;d3d9.lib;winmm.lib;comctl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="Common/dxstdafx.cpp" />
+    <ClCompile Include="Common/DXUT.cpp" />
+    <ClCompile Include="Common/DXUTenum.cpp" />
+    <ClCompile Include="Common/DXUTgui.cpp" />
+    <ClCompile Include="Common/DXUTmisc.cpp" />
+    <ClCompile Include="Common/DXUTRes.cpp" />
+    <ClCompile Include="Common/DXUTsettingsdlg.cpp" />
+    <ClCompile Include="Base/Math/Lin.cpp" />
+    <ClCompile Include="Base/Math/Quat.cpp" />
+    <ClCompile Include="Modules/effects/BaseEffect.cpp" />
+    <ClCompile Include="Modules/effects/dx9CommonEffectImpl.cpp" />
+    <ClCompile Include="Modules/effects/dx9Platform.cpp" />
+    <ClCompile Include="Modules/effects/Lambert.cpp" />
+    <ClCompile Include="Modules/effects/Library.cpp" />
+    <ClCompile Include="Modules/effects/Shiny.cpp" />
+    <ClCompile Include="Modules/effects/Unlit.cpp" />
+    <ClCompile Include="Modules/mutalisk/dx9Helpers.cpp" />
+    <ClCompile Include="Modules/mutalisk/dx9Mesh.cpp" />
+    <ClCompile Include="Modules/mutalisk/mesh.cpp" />
+    <ClCompile Include="Modules/mutalisk/scene.cpp" />
+    <ClCompile Include="Modules/mutalisk/shader.cpp" />
+    <ClCompile Include="Modules/mutant/binary_compressed_input.cpp" />
+    <ClCompile Include="Modules/mutant/binary_compressed_output.cpp" />
+    <ClCompile Include="Modules/mutant/binary_io_win32.cpp" />
+    <ClCompile Include="Modules/mutant/reader.cpp" />
+    <ClCompile Include="Modules/mutant/type_names.cpp" />
+    <ClCompile Include="Modules/mutant/writer.cpp" />
+    <ClCompile Include="Modules/player/Animators.cpp" />
+    <ClCompile Include="Modules/player/DemoPlayer.cpp" />
+    <ClCompile Include="Modules/player/dx9ScenePlayer.cpp" />
+    <!-- same file name as the root ScenePlayer.cpp -->
+    <ClCompile Include="Modules/player/ScenePlayer.cpp"><ObjectFileName>$(IntDir)player_ScenePlayer.obj</ObjectFileName></ClCompile>
+    <ClCompile Include="Modules/player/TimeControl.cpp" />
+    <ClCompile Include="Modules/player/Transform.cpp" />
+    <ClCompile Include="guicon.cpp" />
+    <ClCompile Include="ScenePlayer.cpp" />
+    <ClCompile Include="TestDemo.cpp" />
+    <ResourceCompile Include="ScenePlayer.rc" />
+    <CopyFileToFolders Include="MutaliskUberShader.fx" />
+    <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="resource.h" />
+    <ClInclude Include="Common/dxstdafx.h" />
+    <ClInclude Include="Common/DXUT.h" />
+    <ClInclude Include="Common/DXUTenum.h" />
+    <ClInclude Include="Common/DXUTgui.h" />
+    <ClInclude Include="Common/DXUTmisc.h" />
+    <ClInclude Include="Common/DXUTRes.h" />
+    <ClInclude Include="Common/DXUTsettingsdlg.h" />
+    <ClInclude Include="Base/Math/Lin.hpp" />
+    <ClInclude Include="Base/Math/Math.h" />
+    <ClInclude Include="Base/Math/Quat.hpp" />
+    <ClInclude Include="Base/Common/Common.h" />
+    <ClInclude Include="Base/Common/Config.h" />
+    <ClInclude Include="Base/Common/Types.h" />
+    <ClInclude Include="Base/Std/endian.h" />
+    <ClInclude Include="Base/Std/Std.h" />
+    <ClInclude Include="Modules/effects/all.h" />
+    <ClInclude Include="Modules/effects/BaseEffect.h" />
+    <ClInclude Include="Modules/effects/cfg.h" />
+    <ClInclude Include="Modules/effects/dx9CommonEffectImpl.h" />
+    <ClInclude Include="Modules/effects/dx9Platform.h" />
+    <ClInclude Include="Modules/effects/Effect.h" />
+    <ClInclude Include="Modules/effects/Library.h" />
+    <ClInclude Include="Modules/effects/platform.h" />
+    <ClInclude Include="Modules/effects/VertexTransformer.h" />
+    <ClInclude Include="Modules/effects/library/Lambert.h" />
+    <ClInclude Include="Modules/effects/library/Mirror.h" />
+    <ClInclude Include="Modules/effects/library/Shiny.h" />
+    <ClInclude Include="Modules/effects/library/Unlit.h" />
+    <ClInclude Include="Modules/mutalisk/array.h" />
+    <ClInclude Include="Modules/mutalisk/cfg.h" />
+    <ClInclude Include="Modules/mutalisk/com_ptr.h" />
+    <ClInclude Include="Modules/mutalisk/common.h" />
+    <ClInclude Include="Modules/mutalisk/dx9.h" />
+    <ClInclude Include="Modules/mutalisk/dx9Helpers.h" />
+    <ClInclude Include="Modules/mutalisk/dx9Mesh.h" />
+    <ClInclude Include="Modules/mutalisk/dx9Mesh.inl" />
+    <ClInclude Include="Modules/mutalisk/dx9Platform.h" />
+    <ClInclude Include="Modules/mutalisk/dx9Texture.h" />
+    <ClInclude Include="Modules/mutalisk/errors.h" />
+    <ClInclude Include="Modules/mutalisk/mesh.h" />
+    <ClInclude Include="Modules/mutalisk/mesh.inl" />
+    <ClInclude Include="Modules/mutalisk/metainfo.h" />
+    <ClInclude Include="Modules/mutalisk/mutalisk.h" />
+    <ClInclude Include="Modules/mutalisk/mutalisk_fwd.h" />
+    <ClInclude Include="Modules/mutalisk/platform.h" />
+    <ClInclude Include="Modules/mutalisk/scene.h" />
+    <ClInclude Include="Modules/mutalisk/scene.inl" />
+    <ClInclude Include="Modules/mutalisk/shader.h" />
+    <ClInclude Include="Modules/mutalisk/shader.inl" />
+    <ClInclude Include="Modules/mutalisk/static_array.h" />
+    <ClInclude Include="Modules/mutalisk/types.h" />
+    <ClInclude Include="Modules/mutalisk/utility.h" />
+    <ClInclude Include="Modules/mutant/access_policy.h" />
+    <ClInclude Include="Modules/mutant/bezier.h" />
+    <ClInclude Include="Modules/mutant/binary_compressed_input.h" />
+    <ClInclude Include="Modules/mutant/binary_compressed_output.h" />
+    <ClInclude Include="Modules/mutant/binary_input.h" />
+    <ClInclude Include="Modules/mutant/binary_io.h" />
+    <ClInclude Include="Modules/mutant/binary_io_platform.h" />
+    <ClInclude Include="Modules/mutant/binary_io_win32.h" />
+    <ClInclude Include="Modules/mutant/binary_output.h" />
+    <ClInclude Include="Modules/mutant/bundle.h" />
+    <ClInclude Include="Modules/mutant/catmullrom.h" />
+    <ClInclude Include="Modules/mutant/cfg.h" />
+    <ClInclude Include="Modules/mutant/character.h" />
+    <ClInclude Include="Modules/mutant/clip.h" />
+    <ClInclude Include="Modules/mutant/compose_algo.h" />
+    <ClInclude Include="Modules/mutant/composite_evaluator.h" />
+    <ClInclude Include="Modules/mutant/composite_interpolator.h" />
+    <ClInclude Include="Modules/mutant/constant_evaluator.h" />
+    <ClInclude Include="Modules/mutant/data.h" />
+    <ClInclude Include="Modules/mutant/errors.h" />
+    <ClInclude Include="Modules/mutant/event_algo.h" />
+    <ClInclude Include="Modules/mutant/hermite.h" />
+    <ClInclude Include="Modules/mutant/hierarchy.h" />
+    <ClInclude Include="Modules/mutant/interpolator.h" />
+    <ClInclude Include="Modules/mutant/io_factory.h" />
+    <ClInclude Include="Modules/mutant/iterator.h" />
+    <ClInclude Include="Modules/mutant/keysearch_algo.h" />
+    <ClInclude Include="Modules/mutant/knot_data.h" />
+    <ClInclude Include="Modules/mutant/linear.h" />
+    <ClInclude Include="Modules/mutant/meta.h" />
+    <ClInclude Include="Modules/mutant/mutant.h" />
+    <ClInclude Include="Modules/mutant/mutant_fwd.h" />
+    <ClInclude Include="Modules/mutant/quaternion_evaluator.h" />
+    <ClInclude Include="Modules/mutant/reader.h" />
+    <ClInclude Include="Modules/mutant/sequence_interpolator.h" />
+    <ClInclude Include="Modules/mutant/sequencer.h" />
+    <ClInclude Include="Modules/mutant/simple_skinned.h" />
+    <ClInclude Include="Modules/mutant/special_evaluator.h" />
+    <ClInclude Include="Modules/mutant/time_algo.h" />
+    <ClInclude Include="Modules/mutant/type_names.h" />
+    <ClInclude Include="Modules/mutant/type_traits.h" />
+    <ClInclude Include="Modules/mutant/types.h" />
+    <ClInclude Include="Modules/mutant/types_ios.h" />
+    <ClInclude Include="Modules/mutant/util.h" />
+    <ClInclude Include="Modules/mutant/writer.h" />
+    <ClInclude Include="Modules/player/AnimatorAlgos.h" />
+    <ClInclude Include="Modules/player/Animators.h" />
+    <ClInclude Include="Modules/player/cfg.h" />
+    <ClInclude Include="Modules/player/DemoPlayer.h" />
+    <ClInclude Include="Modules/player/dx9Platform.h" />
+    <ClInclude Include="Modules/player/dx9ScenePlayer.h" />
+    <ClInclude Include="Modules/player/platform.h" />
+    <ClInclude Include="Modules/player/Renderer.h" />
+    <ClInclude Include="Modules/player/ScenePlayer.h" />
+    <ClInclude Include="Modules/player/TimeControl.h" />
+    <ClInclude Include="Modules/player/Timeline.h" />
+    <ClInclude Include="Modules/player/Transform.h" />
+    <ClInclude Include="Modules/core/common.h" />
+    <ClInclude Include="Modules/core/platform.h" />
+    <ClInclude Include="Modules/core/types.h" />
+    <ClInclude Include="guicon.h" />
+    <ClInclude Include="TestDemo.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="zlib\zlib_2022.vcxproj"><Project>{E626C1B1-069D-4DAA-B66C-CBE25962F00A}</Project></ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Import Project="packages\Microsoft.DXSDK.D3DX.9.29.952.8\build\native\Microsoft.DXSDK.D3DX.targets" Condition="Exists('packages\Microsoft.DXSDK.D3DX.9.29.952.8\build\native\Microsoft.DXSDK.D3DX.targets')" />
+</Project>

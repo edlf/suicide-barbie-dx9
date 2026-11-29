@@ -76,6 +76,7 @@ texture tDiffuse;              // Diffuse texture for mesh
 int nAddressU = D3DTADDRESS_WRAP;
 int nAddressV = D3DTADDRESS_WRAP;
 bool bDiffuseTextureEnabled = false;
+bool bVertexColorEnabled = false;      // Set only for meshes that carry a COLOR0 channel
 
 float4 vMaterialAmbient = float4(1,1,1,1);  // Material's ambient color
 float4 vMaterialDiffuse = float4(1,1,1,1);  // Material's diffuse color
@@ -300,7 +301,10 @@ VS_OUTPUT mainVS( VS_INPUT i )
 
   o.Diffuse.rgb = vMaterialDiffuse * totalLightDiffuse +
           vMaterialAmbient * vLightAmbient;
-  o.Diffuse.rgb *= i.Diffuse;
+  // A missing vertex channel reads as zero on current hardware, so only
+  // modulate by vertex color when the mesh actually has one.
+  if(bVertexColorEnabled)
+    o.Diffuse.rgb *= i.Diffuse.rgb;
   o.Diffuse.a = 1.0f;
 
   o.Specular.rgb = vMaterialSpecular * totalLightSpecular;

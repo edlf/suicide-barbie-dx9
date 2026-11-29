@@ -10,10 +10,13 @@ struct Unlit::Impl : public CommonEffectImpl
 {
   PassInfo  passInfo;
 
-  void setupEmissiveOnly()
+  // As on PSP: no lights, full white ambient. Must run after setupSurface(),
+  // which puts the material diffuse color into vMaterialAmbient.
+  void setupAmbientOnly()
   {
     D3DXVECTOR4 white = D3DXVECTOR4(1,1,1,1);
-    fx().SetValue("vMaterialEmissive", &white, sizeof(D3DXVECTOR4));
+    fx().SetValue("vMaterialAmbient", &white, sizeof(D3DXVECTOR4));
+    fx().SetValue("vLightAmbient", &white, sizeof(D3DXVECTOR4));
     fx().SetInt("iNumLights", 0);
   }
 };
@@ -55,7 +58,7 @@ void Unlit::pass(Input const& i, unsigned passIndex)
   mImpl->setupSurface(i);
   mImpl->setupGeometry(i);
   mImpl->setupBuffers(i);
-  mImpl->setupEmissiveOnly();
+  mImpl->setupAmbientOnly();
 
   mImpl->commit();
 }

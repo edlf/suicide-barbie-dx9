@@ -353,6 +353,9 @@ namespace {
   {
     // @TBD: support for 'undefined' (~0) subset, whole mesh should be rendered
     rc.device->SetFVF(mesh.mBlueprint.fvfVertexDecl);
+    // the effect pass is already active, so the change has to be committed
+    rc.defaultEffect->SetBool("bVertexColorEnabled", (mesh.mBlueprint.fvfVertexDecl & D3DFVF_DIFFUSE) != 0);
+    rc.defaultEffect->CommitChanges();
     DX_MSG("draw all subsets") =
       mesh.mNative->DrawSubset(subset);
   }

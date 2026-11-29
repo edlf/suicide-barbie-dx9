@@ -428,6 +428,4 @@ FodyWeavers.xsd
 *.msm
 *.msp
 
-# FBX 7.4 conversions for Blender, made by BarbieData/convertFbx.bat
-*.fbx74.fbx
 /build

@@ -76,7 +76,10 @@ texture tDiffuse;              // Diffuse texture for mesh
 int nAddressU = D3DTADDRESS_WRAP;
 int nAddressV = D3DTADDRESS_WRAP;
 bool bDiffuseTextureEnabled = false;
-bool bVertexColorEnabled = false;      // Set only for meshes that carry a COLOR0 channel
+bool bVertexColorEnabled = false;
+float4 vMaterialEmissive = float4(0,0,0,0);
+float fLitAlpha = 1.0f;
+float2 vUvScale = float2(1, 1);
 
 float4 vMaterialAmbient = float4(1,1,1,1);  // Material's ambient color
 float4 vMaterialDiffuse = float4(1,1,1,1);  // Material's diffuse color
@@ -115,8 +118,8 @@ sampler_state
   MinFilter = LINEAR;
   MagFilter = LINEAR;
 
-  AddressU = CLAMP;//<nAddressU>;
-  AddressV = CLAMP;//<nAddressV>;
+  AddressU = <nAddressU>;
+  AddressV = <nAddressV>;
 };
 
 
@@ -300,12 +303,11 @@ VS_OUTPUT mainVS( VS_INPUT i )
   }
 
   o.Diffuse.rgb = vMaterialDiffuse * totalLightDiffuse +
-          vMaterialAmbient * vLightAmbient;
-  // A missing vertex channel reads as zero on current hardware, so only
-  // modulate by vertex color when the mesh actually has one.
+          vMaterialAmbient * vLightAmbient + vMaterialEmissive;
+  // Warning: a missing COLOR0 channel reads as zero, not white.
   if(bVertexColorEnabled)
     o.Diffuse.rgb *= i.Diffuse.rgb;
-  o.Diffuse.a = 1.0f;
+  o.Diffuse.a = fLitAlpha;
 
   o.Specular.rgb = vMaterialSpecular * totalLightSpecular;
   o.Specular.a = 1.0f;
@@ -313,7 +315,14 @@ VS_OUTPUT mainVS( VS_INPUT i )
   o.TexCoord0 = 0;
   if(nTextureProjType == texture_projNONE)
   {
-    o.TexCoord0.xy = i.TexCoord0.xy + vUvOffset;
+    o.TexCoord0.xy = i.TexCoord0.xy * vUvScale + vUvOffset;
+  }
+  else if(nTextureProjType == texture_projNORMAL)
+  {
+    // sphere mapping along the screen axes of the camera, as the PSP environment map does it
+    float3 right = float3(mView[0][0], mView[1][0], mView[2][0]) * float3(1, -1, 1);
+    float3 up = float3(mView[0][1], mView[1][1], mView[2][1]) * float3(1, -1, 1);
+    o.TexCoord0 = float4(0.5f + 0.5f * dot(worldNormal, right), 0.5f + 0.5f * dot(worldNormal, up), 0, 1);
   }
   else
   {
@@ -321,10 +330,6 @@ VS_OUTPUT mainVS( VS_INPUT i )
     if(nTextureProjType == texture_projPOSITION)
     {
       texProjSrc = float4(worldPos, 1.0f);
-    }
-    else if(nTextureProjType == texture_projNORMAL)
-    {
-      texProjSrc = float4(worldNormal, 1.0f);
     }
     else if(nTextureProjType == texture_projEYE_REFLECT)
     {
@@ -356,7 +361,7 @@ float4 mainPS( VS_OUTPUT i ) : COLOR0
   }
 
   o.rgb = diffuse.rgb * i.Diffuse.rgb;
-  o.a = fOpacity * diffuse.a;
+  o.a = fOpacity * diffuse.a * i.Diffuse.a;
 
   return o;
 }

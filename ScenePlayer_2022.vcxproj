@@ -60,6 +60,7 @@
     <ClCompile Include="Modules/effects/dx9Platform.cpp" />
     <ClCompile Include="Modules/effects/Lambert.cpp" />
     <ClCompile Include="Modules/effects/Library.cpp" />
+    <ClCompile Include="Modules/effects/Mirror.cpp" />
     <ClCompile Include="Modules/effects/Shiny.cpp" />
     <ClCompile Include="Modules/effects/Unlit.cpp" />
     <ClCompile Include="Modules/mutalisk/dx9Helpers.cpp" />
@@ -83,8 +84,21 @@
     <ClCompile Include="guicon.cpp" />
     <ClCompile Include="ScenePlayer.cpp" />
     <ClCompile Include="TestDemo.cpp" />
+    <ClCompile Include="Blinky.cpp" />
+    <ClCompile Include="Modules/player/dx9ScreenEffects.cpp" />
+    <ClCompile Include="Modules/player/dx9BillboardCloud.cpp" />
+    <ClCompile Include="Modules/player/dx9Particles.cpp" />
+    <ClInclude Include="Modules/player/dx9BillboardCloud.h" />
+    <ClInclude Include="Modules/player/dx9Particles.h" />
+    <ClInclude Include="Blinky.h" />
+    <ClCompile Include="Intro.cpp" />
+    <ClCompile Include="Modules/player/MusicPlayer.cpp" />
+    <ClInclude Include="Intro.h" />
+    <ClInclude Include="Modules/player/MusicPlayer.h" />
+    <ClInclude Include="Modules/player/dx9ScreenEffects.h" />
     <ResourceCompile Include="ScenePlayer.rc" />
     <CopyFileToFolders Include="MutaliskUberShader.fx" />
+    <CopyFileToFolders Include="ScreenEffects.fx" />
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>

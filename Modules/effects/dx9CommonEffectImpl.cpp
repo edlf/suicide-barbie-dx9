@@ -125,6 +125,13 @@ void CommonEffectImpl::setupLights(LightsPerPass const& input)
   fx().SetValue("vLightDiffuseAux1", vLightDiffuseAux1, sizeof(D3DXVECTOR4)*MAX_LIGHTS);
   fx().SetValue("vLightSpecular", vLightSpecular, sizeof(D3DXVECTOR4)*MAX_LIGHTS);
   fx().SetValue("vLightAmbient", vLightAmbient, sizeof(D3DXVECTOR4));
+
+  // As on PSP: the alpha of a lit surface comes from the ambient alpha of the lights,
+  // without lights blended materials (glass) are invisible apart from their reflection.
+  float litAlpha = 0.0f;
+  for(unsigned q = 0; q < input.count; ++q)
+    litAlpha += input.lights[q]->ambient.a;
+  fx().SetFloat("fLitAlpha", min(litAlpha, 1.0f));
   fx().SetInt("iNumLights", static_cast<int>(input.count));
 }
 
@@ -139,13 +146,15 @@ void CommonEffectImpl::setupSurface(BaseEffect::Input const& input)
   fx().SetValue("vMaterialSpecular", &surface.specular, sizeof(surface.specular));
   fx().SetValue("vMaterialEmissive", &surface.emissive, sizeof(surface.emissive));
 
+  fx().SetValue("vUvScale", &D3DXVECTOR2(surface.uScale, surface.vScale), sizeof(D3DXVECTOR2));
+  fx().SetInt("nAddressU", surface.xTexWrap);
+  fx().SetInt("nAddressV", surface.yTexWrap);
+
   IDirect3DBaseTexture9 const* diffuseTexture = surface.diffuseTexture;
   fx().SetBool("bDiffuseTextureEnabled", (diffuseTexture != 0));
   if(diffuseTexture)
   {
     fx().SetTexture("tDiffuse", const_cast<IDirect3DBaseTexture9*>(diffuseTexture));
-    fx().SetInt("nAddressU", D3DTADDRESS_WRAP);//addressU);
-    fx().SetInt("nAddressV", D3DTADDRESS_WRAP);//addressV);
   }
 
   fx().SetFloat("fOpacity", 1.0f - surface.transparency);

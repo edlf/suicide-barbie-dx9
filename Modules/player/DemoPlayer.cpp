@@ -114,7 +114,6 @@ unsigned gRenderJobIndex = 0;
 
 void BaseDemoPlayer::draw(Scene const& scene, OnDrawT onDraw, float timeScale)
 {
-  // some scenes have no DX9 data yet (e.g. the ending background)
   if(!scene.renderable)
     return;
 

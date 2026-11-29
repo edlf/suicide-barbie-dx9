@@ -27,8 +27,6 @@ private:
   std::auto_ptr<Impl>  mImpl;
 };
 
-void setTexProjMatrix(MatrixT const& m);
-
 } // namespace effects
 } // namespace mutalisk
 

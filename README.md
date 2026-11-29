@@ -1,14 +1,8 @@
 ###  Suicide Barbie by The Black Lotus
 ####      DX9 buildable project for VS 2022
 
-This currently doesn't work properly. But all the available windows code builds and runs part of the demo.
-
-
-#### Missing stuff
-* Mirror effect code
-* Audio
-* Textures
-* Lighting
+The demo runs from start to end, with the intro, music and effects ported from the PSP release.
+Any key skips the intro. Unlike on PSP it plays after loading has finished, not during it.
 
 
 #### Requirements

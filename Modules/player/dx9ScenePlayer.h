@@ -12,6 +12,7 @@
 #include "AnimatorAlgos.h"
 
 #include "ScenePlayer.h"
+#include "dx9BillboardCloud.h"
 
 namespace mutalisk
 {
@@ -26,6 +27,11 @@ struct RenderContext
 
   float            znear;
   float            zfar;
+
+  // when set, the scene is rendered as seen in this mirror
+  Mat34*  cameraReflection;
+
+  RenderContext() : znear(1.0f), zfar(50.0f), cameraReflection(0) {}
 };
 
 struct RenderableMesh
@@ -34,6 +40,8 @@ struct RenderableMesh
   ~RenderableMesh() {}
   mutalisk::data::mesh const&      mBlueprint;
   com_ptr<ID3DXMesh>          mNative;
+  // when present these are drawn instead of the native mesh
+  std::auto_ptr<BillboardCloud>  mBillboards;
 
 private:
   RenderableMesh(RenderableMesh const& c);
@@ -73,6 +81,8 @@ std::auto_ptr<RenderableMesh> prepare(RenderContext& rc, mutalisk::data::mesh co
 //std::auto_ptr<RenderableTexture> prepare(RenderContext& rc, mutalisk::data::texture const& data);
 void update(Dx9RenderableScene& scene, float deltaTime);
 void process(Dx9RenderableScene& scene);
+// screen axes of the scene camera, expressed in the object space of an actor
+void screenAxes(Dx9RenderableScene const& scene, size_t actor, D3DXVECTOR3& right, D3DXVECTOR3& up);
 void render(RenderContext& rc, Dx9RenderableScene const& scene, int maxActors = -1);
 
 } // namespace mutalisk

@@ -1,7 +1,7 @@
 #include <cmath>
 #include "TestDemo.h"
 
-// #include <Module/effects/library/Mirror.h>
+#include <Modules/player/dx9Particles.h>
 
 #define S_FUNC(f) (&SelfT::f)
 
@@ -15,16 +15,6 @@ void TestDemo::updateFrame(float t)
 
 namespace
 {
-  void flashScreen(float intensity, unsigned color )
-  {
-    // TODO
-  }
-
-  void fadeScreen(float intensity)
-  {
-    // TODO
-  }
-
   unsigned findActor(TestDemo::Scene const& scene, std::string const& actorName)
   {
     unsigned actorId = ~0U;
@@ -40,113 +30,92 @@ namespace
 
 void TestDemo::renderFrame()
 {
-  // HACK: mirror
-  frameContainsMirror = false;
-
   setPhase(RenderPhase);
   timeline.run(*this);
-
-  /*
-  {
-  unsigned color;
-  float val = getBlinkyValue(time(), color);
-  if (val != 0.f)
-  {
-  if (val > 0.f)
-  flashScreen(val, color);
-  else
-  fadeScreen(-val);
-
-  // FlashScreenJob* job = new FlashScreenJob;
-  // job->renderContext = &renderContext;
-  // job->intensity = val;
-  // job->color = color;
-  // job->process();
-  //mJobQueue.push_back(job);
-  }
-  }
-  */
 }
 
+namespace
+{
+  // reflection about the plane of the mirror in the phone scene
+  Mat34 mirrorReflection(CTransform::t_matrix const& mirrorMatrix)
+  {
+    Vec3 point = mirrorMatrix.Move;
+    point.y -= 1.35f;
+
+    Vec3 normal;
+    normal.x = -0.97789f;
+    normal.y = 0.159117f;
+    normal.z = 0.0f;
+    Vec3_normalize(&normal, &normal);
+
+    float a = normal.x;
+    float b = normal.y;
+    float c = normal.z;
+    float d = -(point.x * normal.x + point.y * normal.y + point.z * normal.z);
+    // matches the PSP release, which normalizes all four plane coefficients
+    float const inverseLength = 1.0f / sqrtf(a*a + b*b + c*c + d*d);
+    a *= inverseLength;
+    b *= inverseLength;
+    c *= inverseLength;
+    d *= inverseLength;
+
+    Mat34 reflection;
+    reflection.Rot.Row[0].x = 1 - 2 * a * a;
+    reflection.Rot.Row[0].y = -2 * b * a;
+    reflection.Rot.Row[0].z = -2 * c * a;
+    reflection.Rot.Row[1].x = -2 * a * b;
+    reflection.Rot.Row[1].y = 1 - 2 * b * b;
+    reflection.Rot.Row[1].z = -2 * c * b;
+    reflection.Rot.Row[2].x = -2 * a * c;
+    reflection.Rot.Row[2].y = -2 * b * c;
+    reflection.Rot.Row[2].z = 1 - 2 * c * c;
+    reflection.Move.x = -2 * a * d;
+    reflection.Move.y = -2 * b * d;
+    reflection.Move.z = -2 * c * d;
+    return reflection;
+  }
+
+  void showOnly(TestDemo::Scene const& scene, unsigned visibleActorId)
+  {
+    for(size_t q = 0; q < scene.blueprint->actors.size(); ++q)
+      scene.blueprint->actors[q].active = (q == visibleActorId);
+  }
+
+  void showAll(TestDemo::Scene const& scene)
+  {
+    for(size_t q = 0; q < scene.blueprint->actors.size(); ++q)
+      scene.blueprint->actors[q].active = true;
+  }
+}
+
+// draws the reflected actor into the pixels which the mirror marked in the stencil buffer
 void TestDemo::drawMirrorFrame(Scene const& scene, unsigned mirrorActorId, unsigned reflectedActorId)
 {
-  if(mPhase == UpdatePhase)
-  {
-	  //
-  }
-  else if(mPhase == RenderPhase)
-  {
-    frameContainsMirror = true;
+  if(mPhase != RenderPhase)
+    return;
 
-    CTransform::t_matrix cameraMatrix = scene.renderable->mState.cameraMatrix;
-    CTransform::t_matrix prevCameraMatrix = cameraMatrix;
+  Mat34 reflection = mirrorReflection(
+    scene.renderable->mState.matrices[scene.renderable->mState.actor2XformIndex[mirrorActorId]]);
 
-	for(size_t q = 0; q < scene.blueprint->actors.size(); ++q) {
-		if(q != reflectedActorId) {
-			scene.blueprint->actors[q].active = false;
-		}
-	}
+  IDirect3DDevice9& device = *renderContext.device;
+  device.SetRenderState(D3DRS_STENCILENABLE, TRUE);
+  device.SetRenderState(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
+  device.SetRenderState(D3DRS_STENCILREF, 1);
+  device.SetRenderState(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+  clearZ();
 
-    CTransform::t_matrix const& mirrorMatrix =
-      scene.renderable->mState.matrices[
-        scene.renderable->mState.actor2XformIndex[mirrorActorId]];
+  showOnly(scene, reflectedActorId);
+  renderContext.znear = scene.znear;
+  renderContext.zfar = scene.zfar;
+  renderContext.cameraReflection = &reflection;
+  // a reflection reverses the winding of the triangles
+  renderContext.defaultEffect->SetInt("nCullMode", D3DCULL_CCW);
+  mutalisk::render(renderContext, *scene.renderable);
+  renderContext.defaultEffect->SetInt("nCullMode", D3DCULL_CW);
+  renderContext.cameraReflection = 0;
+  showAll(scene);
 
-        Vec3 point = mirrorMatrix.Move;
-        point.y -= 1.35f;
-
-        Vec3 normal = mirrorMatrix.Rot.Row[0];
-        normal.x = mirrorMatrix.Rot.Row[1].x;
-        normal.y = mirrorMatrix.Rot.Row[1].y;
-        normal.z = mirrorMatrix.Rot.Row[1].z;
-        normal.x = -0.97789f;
-        normal.y = 0.159117f;
-        normal.z = 0.0f;
-        Vec3_normalize(&normal, &normal);
-
-        struct Plane { float a, b, c, d; };
-        Plane P;
-        P.a = normal.x;
-        P.b = normal.y;
-        P.c = normal.z;
-        P.d = -(point.x * normal.x + point.y * normal.y + point.z * normal.z);
-        float invPLen = 1.0f / sqrtf(P.a*P.a + P.b*P.b + P.c*P.c + P.d*P.d);
-        P.a *= invPLen;
-        P.b *= invPLen;
-        P.c *= invPLen;
-        P.d *= invPLen;
-
-        Mat34 reflMatrix;
-
-
-        reflMatrix.Rot.Row[0].x = -2 * P.a * P.a + 1;
-        reflMatrix.Rot.Row[0].y = -2 * P.b * P.a;
-        reflMatrix.Rot.Row[0].z = -2 * P.c * P.a;
-
-        reflMatrix.Rot.Row[1].x = -2 * P.a * P.b;
-        reflMatrix.Rot.Row[1].y = -2 * P.b * P.b + 1;
-        reflMatrix.Rot.Row[1].z = -2 * P.c * P.b;
-
-        reflMatrix.Rot.Row[2].x = -2 * P.a * P.c;
-        reflMatrix.Rot.Row[2].y = -2 * P.b * P.c;
-        reflMatrix.Rot.Row[2].z = -2 * P.c * P.c + 1;
-
-        reflMatrix.Move.x = -2 * P.a * P.d;
-        reflMatrix.Move.y = -2 * P.b * P.d;
-        reflMatrix.Move.z = -2 * P.c * P.d;
-
-        CTransform::t_matrix m = cameraMatrix;
-        Mat34_mul(&m, &reflMatrix, &cameraMatrix);
-        scene.renderable->mState.cameraMatrix = m;
-
-        renderContext.znear = scene.znear;
-        renderContext.zfar = scene.zfar;
-        mutalisk::render(renderContext, *scene.renderable);
-
-        scene.renderable->mState.cameraMatrix = prevCameraMatrix;
-        for(size_t q = 0; q < scene.blueprint->actors.size(); ++q) {
-          scene.blueprint->actors[q].active = true;
-        }
-  }
+  device.SetRenderState(D3DRS_STENCILENABLE, FALSE);
 }
 
 namespace {
@@ -257,7 +226,7 @@ void TestDemo::onStart() {
 
   load(scn.flower,  "flower\\dx9\\flower.msk");
   load(scn.face,    "head\\dx9\\head.msk");
-  // prepareBalls(*scn.face.renderable);
+  mutalisk::prepareBalls(*scn.face.renderable);
 
   load(scn.spiral,  "snake\\dx9\\snake.msk");
 
@@ -267,9 +236,9 @@ __skipUntilPhone:
   load(scn.phone3,  "telephone_s3\\dx9\\telephone_s3.msk");
   load(scn.phone4,  "telephone_s4\\dx9\\telephone_s4.msk");
   load(scn.phoneTrans,"telephone_trans\\dx9\\telephone_trans.msk");
-  // prepareSprites(*scn.phone1.renderable);
-  // prepareSprites(*scn.phone2.renderable);
-  // prepareSprites(*scn.phone3.renderable);
+  mutalisk::prepareSprites(*scn.phone1.renderable);
+  mutalisk::prepareSprites(*scn.phone2.renderable);
+  mutalisk::prepareSprites(*scn.phone3.renderable);
 
   phone2MirrorActorId = findActor(scn.phone2, "mirror");
   phone2ReflectorActorId = findActor(scn.phone2, "dfs");
@@ -278,7 +247,7 @@ __skipUntilText:
   if(doShowText)
   {
     load(scn.textWalk,  "text\\dx9\\text.msk");
-    // prepareChars(*scn.textWalk.renderable);
+    mutalisk::prepareChars(*scn.textWalk.renderable);
 
     load(scn.textBG,  "text\\dx9\\back.msk");
     load(scn.text,    "text\\dx9\\undertext.msk");
@@ -319,8 +288,7 @@ __skipUntilWindow:
   {
     load(scn.windowBarbie, "suicidebarbie1\\dx9\\suicidebarbie1.msk");
     load(scn.window,  "window\\dx9\\window.msk");
-    // TODO: smth wrong with this msk file, doesnt generate output for dx9
-    // load(scn.endBack,  "suicidebarbie2\\dx9\\suicidebarbie_back2.msk");
+    load(scn.endBack,  "suicidebarbie2\\dx9\\suicidebarbie_back2.msk");
     load(scn.end,    "suicidebarbie2\\dx9\\suicidebarbie2.msk");
   }
 
@@ -444,28 +412,6 @@ namespace {
     }
   }
 
-  void updateAnimatedProperties4_short(mutalisk::RenderableSceneT const& scene)
-  {
-    const mutalisk::array<mutalisk::data::scene::Actor>& actors = scene.mBlueprint.actors;
-    float time = scene.mState.time;
-
-    // update properties
-    for(size_t q = 0; q < actors.size(); ++q)
-    {
-		float f = max(min((8.5f - time)*2.0f, 1.0f), 0.0f);
-
-		mutalisk::data::scene::Actor& actor = const_cast<mutalisk::data::scene::Actor&>(actors[q]);
-		for(size_t w = 0; w < actor.materials.size(); ++w) {
-			actor.materials[w].shaderInput.emissive.r = f;
-			actor.materials[w].shaderInput.emissive.g = f;
-			actor.materials[w].shaderInput.emissive.b = f;
-			actor.materials[w].shaderInput.ambient.r = f;
-			actor.materials[w].shaderInput.ambient.g = f;
-			actor.materials[w].shaderInput.ambient.b = f;
-		}
-    }
-  }
-
   void updateAnimatedProperties5(mutalisk::RenderableScene const& scene)
   {
     const mutalisk::array<mutalisk::data::scene::Actor>& actors = scene.mBlueprint.actors;
@@ -487,7 +433,7 @@ namespace {
   void updateAnimatedProperties_sprites(mutalisk::RenderableSceneT const& scene)
   {
     updateAnimatedProperties5(scene);
-    // mutalisk::renderSprites(scene);
+    mutalisk::renderSprites(scene);
   }
 
 }
@@ -540,7 +486,7 @@ void TestDemo::face_on_flower_w_logo()
 {
   gVScale = 3.0f;
   draw(scn.flower);
-  // draw(scn.face, &mutalisk::renderBalls);
+  draw(scn.face, &mutalisk::renderBalls);
   clearZ();
   draw(scn.logo, updateAnimatedProperties);
 }
@@ -548,7 +494,7 @@ void TestDemo::face_on_flower_w_logo()
 void TestDemo::face_on_flower()
 {
   draw(scn.flower);
-  // draw(scn.face, &mutalisk::renderBalls);
+  draw(scn.face, &mutalisk::renderBalls);
 }
 
 void TestDemo::flower()
@@ -570,12 +516,12 @@ void TestDemo::spiral()
 
 void TestDemo::phone1()
 {
-  draw(scn.phone1, updateAnimatedProperties_sprites);//&mutalisk::renderSprites);
+  draw(scn.phone1, updateAnimatedProperties_sprites);
   ppBloom(0.2f, 114, 200, 160);
 }
 void TestDemo::phone2()
 {
-  draw(scn.phone2, updateAnimatedProperties_sprites);//&mutalisk::renderSprites);
+  draw(scn.phone2, updateAnimatedProperties_sprites);
   drawMirrorFrame(scn.phone2, phone2MirrorActorId, phone2ReflectorActorId);
   ppBloom(0.2f, 114, 200, 160);
   restart(scn.phoneTrans);
@@ -583,7 +529,7 @@ void TestDemo::phone2()
 
 void TestDemo::phone3()
 {
-  draw(scn.phone3, updateAnimatedProperties_sprites);//&mutalisk::renderSprites);
+  draw(scn.phone3, updateAnimatedProperties_sprites);
   ppBloom(0.2f, 114, 200, 160);
   restart(scn.phoneTrans);
 }
@@ -639,7 +585,7 @@ void TestDemo::text0()
   clearZ();
   draw(scn.text);
   clearZ();
-  // draw(scn.textWalk, &mutalisk::renderChars);
+  draw(scn.textWalk, &mutalisk::renderChars);
   ppBloom(0.2f, 114, 200, 160);
 }
 
@@ -649,7 +595,7 @@ void TestDemo::text()
   clearZ();
   draw(scn.text);
   clearZ();
-  // draw(scn.textWalk, &mutalisk::renderChars);
+  draw(scn.textWalk, &mutalisk::renderChars);
   //  ppBloom(0.2f, 114, 200, 160);
   ppBloom(0);
 }
@@ -759,7 +705,7 @@ void TestDemo::windowBarbie2()
   draw(scn.windowBarbie);
   draw(scn.windowBarbie, updateAnimatedProperties4);
   clearZ();
-  draw(scn.window, updateAnimatedProperties4_short, 2.1f);//2.5f);
+  draw(scn.window, 2.1f);
   ppBloom(0.2f, 114, 200, 160);
 }
 
@@ -856,8 +802,7 @@ void TestDemo::loadEndScenes() {
   scn.expGirl1.renderable->mResources.meshes.resize(0);
   scn.bullet2.renderable->mResources.meshes.resize(0);
 
-  // TODO:
-  // load(scn.endBack,  "suicidebarbie2\\dx9\\suicidebarbie_back2.msk");
+  load(scn.endBack,  "suicidebarbie2\\dx9\\suicidebarbie_back2.msk");
   load(scn.end,  "suicidebarbie2\\dx9\\suicidebarbie2.msk");
 }
 

@@ -30,8 +30,8 @@ struct Repository
 		{char const* n[] = {"shiny", ""};
 		entry(new Shiny(), n);}
 
-		// {char const* n[] = {"mirror", ""};
-		// entry(new Mirror(), n);}
+		{char const* n[] = {"mirror", ""};
+		entry(new Mirror(), n);}
 
 	}
 
@@ -61,11 +61,8 @@ public:
 
 	BaseEffect* getByIndex(IndexT index) const
 	{
-		if (index < mEffects.size()){
-			return mEffects[index].first;
-		} else {
-			return NULL;
-		}
+		ASSERT(index < mEffects.size());
+		return mEffects[index].first;
 	}
 
 private:

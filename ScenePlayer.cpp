@@ -35,8 +35,20 @@
 #include "guicon.h"
 
 #include "TestDemo.h"
+#include "Blinky.h"
+#include "Intro.h"
+#include <Modules/player/MusicPlayer.h>
+#include <Modules/player/dx9ScreenEffects.h>
 
 namespace {
+  // the build copies the effect files next to the executable
+  std::wstring pathBesideExecutable(std::wstring const& fileName) {
+    WCHAR executable[MAX_PATH] = {0};
+    GetModuleFileNameW(NULL, executable, MAX_PATH);
+    std::wstring const path(executable);
+    return path.substr(0, path.find_last_of(L'\\') + 1) + fileName;
+  }
+
   void splitFilename(std::string const& fullPath, std::string& path, std::string& fileName) {
     size_t offset0 = fullPath.find_last_of('/');
     size_t offset1 = fullPath.find_last_of('\\');
@@ -78,6 +90,9 @@ const double g_scenePlayerTimeModifierStep = 0.02;
 
 // Demo
 std::auto_ptr<TestDemo> gDemo;
+mutalisk::ScreenEffects gScreenEffects;
+Intro gIntro;
+mutalisk::MusicPlayer gMusic;
 
 
 //--------------------------------------------------------------------------------------
@@ -107,6 +122,9 @@ void    CALLBACK OnDestroyDevice( void* pUserContext );
 void    InitApp();
 HRESULT LoadMesh( IDirect3DDevice9* pd3dDevice, WCHAR* strFileName, ID3DXMesh** ppMesh );
 void    RenderText( double fTime );
+void    renderScreenEffects();
+void    advanceDemoClock( float elapsedTime );
+void    loadMusic();
 
 
 //--------------------------------------------------------------------------------------
@@ -143,6 +161,7 @@ INT WINAPI WinMain( HINSTANCE, HINSTANCE, LPSTR cmdLine, int )
   DXUTSetCursorSettings( true, true );
 
   InitApp();
+  loadMusic();
 
   // Initialize DXUT and create the desired Win32 window and Direct3D
   // device for the application. Calling each of these functions is optional, but they
@@ -239,6 +258,9 @@ bool CALLBACK ModifyDeviceSettings( DXUTDeviceSettings* pDeviceSettings, const D
      std::cerr << "Using Software rendering" << std::endl;
   }
 
+  // the mirror needs a stencil buffer
+  pDeviceSettings->pp.AutoDepthStencilFormat = D3DFMT_D24S8;
+
   return true;
 }
 
@@ -315,6 +337,15 @@ HRESULT CALLBACK OnCreateDevice( IDirect3DDevice9* pd3dDevice, const D3DSURFACE_
   }
   V_RETURN(hr2);
 
+  V_RETURN( gScreenEffects.onCreateDevice( *pd3dDevice, pathBesideExecutable(L"ScreenEffects.fx").c_str() ) );
+
+  try {
+    gIntro.onCreateDevice( *pd3dDevice, "intro\\" );
+  } catch( std::exception const& error ) {
+    std::cerr << error.what() << std::endl;
+    return E_FAIL;
+  }
+
   g_scenePlayerTime = 0.0;
   gDemo.reset(new TestDemo());
   gDemo->platformSetup(*pd3dDevice, *g_pEffect);
@@ -385,6 +416,8 @@ HRESULT CALLBACK OnResetDevice(IDirect3DDevice9* pd3dDevice, const D3DSURFACE_DE
 
   V_RETURN(g_DialogResourceManager.OnResetDevice());
   V_RETURN(g_SettingsDlg.OnResetDevice());
+  V_RETURN(gScreenEffects.onResetDevice());
+  V_RETURN(gIntro.onResetDevice());
 
   if( g_pFont ) {
     V_RETURN(g_pFont->OnResetDevice());
@@ -409,12 +442,61 @@ HRESULT CALLBACK OnResetDevice(IDirect3DDevice9* pd3dDevice, const D3DSURFACE_DE
 // intended to contain actual rendering calls, which should instead be placed in the
 // OnFrameRender callback.
 //--------------------------------------------------------------------------------------
+void loadMusic()
+{
+  try {
+    gMusic.load("music/suicidebarbie.wav");
+  } catch( std::exception const& error ) {
+    std::cerr << error.what() << std::endl;   // the demo still runs, silently
+  }
+}
+
+// While the music plays at normal speed it is the clock of the demo, so both stay in step.
+void advanceDemoClock( float elapsedTime )
+{
+  static double timeAfterLastFrame = -1.0;
+  bool const userSeeked = g_scenePlayerTime != timeAfterLastFrame;
+  bool const normalSpeed = fabs(g_scenePlayerTimeModifier - 1.0) < g_scenePlayerTimeModifierStep / 2;
+
+  if (g_scenePlayerTimePause || !normalSpeed) {
+    gMusic.stop();
+  } else if (userSeeked || !gMusic.isPlaying()) {
+    gMusic.play(g_scenePlayerTime);
+  }
+
+  if (gMusic.isPlaying()) {
+    g_scenePlayerTime = gMusic.position();
+  } else if (!g_scenePlayerTimePause) {
+    g_scenePlayerTime += elapsedTime * g_scenePlayerTimeModifier;
+  }
+  timeAfterLastFrame = g_scenePlayerTime;
+}
+
 void CALLBACK OnFrameMove( IDirect3DDevice9* pd3dDevice, double fTime, float fElapsedTime, void* pUserContext )
 {
-  if (!g_scenePlayerTimePause) {
-    g_scenePlayerTime += fElapsedTime * g_scenePlayerTimeModifier;
+  if (!gIntro.isFinished()) {
+    // the first frame after loading reports the whole loading time
+    gIntro.advance(min(fElapsedTime, 0.1f));
+    return;
   }
+  advanceDemoClock(fElapsedTime);
   gDemo->updateFrame((float) g_scenePlayerTime);
+}
+
+void renderScreenEffects()
+{
+  D3DCOLOR color;
+  float const intensity = blinkyIntensity(static_cast<float>(g_scenePlayerTime), color);
+  if(intensity > 0.0f)
+  {
+    bool const replace = intensity == 1.0f && color != D3DCOLOR_XRGB(0xff, 0xff, 0xff);
+    gScreenEffects.flash(color, intensity, replace);
+  }
+  else if(intensity < 0.0f)
+  {
+    gScreenEffects.fade(-intensity);
+  }
+  gScreenEffects.bloom(gDemo->ppSettings());
 }
 
 void CALLBACK OnFrameRender( IDirect3DDevice9* pd3dDevice, double fTime, float fElapsedTime, void* pUserContext )
@@ -433,13 +515,19 @@ void CALLBACK OnFrameRender( IDirect3DDevice9* pd3dDevice, double fTime, float f
   D3DXMATRIXA16 mProj;
 
   // Clear the render target and the zbuffer
-  V( pd3dDevice->Clear(0, NULL, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, D3DXCOLOR(0.0f,0.25f,0.25f,0.55f), 1.0f, 0) );
-  //V( pd3dDevice->Clear(0, NULL, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, D3DXCOLOR(0.0f,0.0f,0.0f,0.0f), 1.0f, 0) );
+  V( pd3dDevice->Clear(0, NULL, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0) );
 
   // Render the scene
   if( SUCCEEDED( pd3dDevice->BeginScene() ) )
   {
+    if (!gIntro.isFinished()) {
+      gIntro.render();
+      V( pd3dDevice->EndScene() );
+      return;
+    }
+
     gDemo->renderFrame();
+    renderScreenEffects();
 
     // GUI Stuff
     g_HUD.OnRender( fElapsedTime );
@@ -534,6 +622,11 @@ void CALLBACK KeyboardProc( UINT nChar, bool bKeyDown, bool bAltDown, void* pUse
 {
   if( bKeyDown )
   {
+    if (!gIntro.isFinished()) {
+      gIntro.skip();
+      return;
+    }
+
     double speedModifier = 1.0;
     if(bAltDown) {
       speedModifier = 0.01;
@@ -603,7 +696,8 @@ void CALLBACK OnGUIEvent( UINT nEvent, int nControlID, CDXUTControl* pControl, v
 // information about lost devices.
 //--------------------------------------------------------------------------------------
 void CALLBACK OnLostDevice( void* pUserContext ) {
-  gDemo.release();
+  gScreenEffects.onLostDevice();
+  gIntro.onLostDevice();
   g_DialogResourceManager.OnLostDevice();
   g_SettingsDlg.OnLostDevice();
   if( g_pFont ) {
@@ -623,7 +717,10 @@ void CALLBACK OnLostDevice( void* pUserContext ) {
 // should be released here, which generally includes all D3DPOOL_MANAGED resources.
 //--------------------------------------------------------------------------------------
 void CALLBACK OnDestroyDevice( void* pUserContext ) {
-  gDemo.release();
+  gDemo.reset();
+  gScreenEffects.onDestroyDevice();
+  gIntro.onDestroyDevice();
+  gMusic.stop();
   g_DialogResourceManager.OnDestroyDevice();
   g_SettingsDlg.OnDestroyDevice();
   SAFE_RELEASE(g_pEffect);

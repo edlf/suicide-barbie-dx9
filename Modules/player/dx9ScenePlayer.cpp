@@ -267,8 +267,12 @@ namespace {
 
     dst.uOffset = src.uOffset;
     dst.vOffset = src.vOffset;
+    dst.uScale = src.uScale;
+    dst.vScale = src.vScale;
     dst.transparency = src.transparency;
     dst.dummy = 0;
+    dst.xTexWrap = (src.xTexWrapOp == mutalisk::data::shader_fixed::twoRepeat) ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP;
+    dst.yTexWrap = (src.yTexWrapOp == mutalisk::data::shader_fixed::twoRepeat) ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP;
 
     typedef mutalisk::data::shader_fixed  Op;
     switch(src.frameBufferOp)
@@ -314,6 +318,22 @@ namespace {
       D3DXMatrixPerspectiveFovLH(&rc.projMatrix, fovy * (D3DX_PI/180.0f), aspect, 0.5f, 40000.0f);
   }
 
+  D3DXMATRIX invertAsOrthogonal(D3DXMATRIX const& matrix)
+  {
+    D3DXMATRIX rotation = matrix;
+    rotation._41 = rotation._42 = rotation._43 = 0.0f;
+    D3DXMATRIX inverse;
+    D3DXMatrixTranspose(&inverse, &rotation);
+
+    D3DXVECTOR3 const position(matrix._41, matrix._42, matrix._43);
+    D3DXVECTOR3 moved;
+    D3DXVec3TransformNormal(&moved, &position, &inverse);
+    inverse._41 = -moved.x;
+    inverse._42 = -moved.y;
+    inverse._43 = -moved.z;
+    return inverse;
+  }
+
   void setCameraMatrix(RenderContext& rc, D3DXMATRIX const& camera)
   {
     D3DXMATRIX view = camera;
@@ -322,7 +342,12 @@ namespace {
     D3DXMatrixScaling(&sm, 1.0f, 1.0f, -1.0f);
     D3DXMatrixMultiply(&view, &sm, &view);
 
-    D3DXMatrixInverse(&view, 0, &view);
+    // Warning: the PSP mirror matrix is not a true reflection and only looks right with the
+    // transposing inverse which the PSP applies to every camera.
+    if(rc.cameraReflection)
+      view = invertAsOrthogonal(view);
+    else
+      D3DXMatrixInverse(&view, 0, &view);
     if(gSettings.overrideCameraMethod == 0)
       D3DXMatrixMultiply(&rc.viewMatrix, &view, &rc.viewMatrix);
     else if(gSettings.overrideCameraMethod == 1)
@@ -352,12 +377,13 @@ namespace {
   void render(RenderContext& rc, RenderableMesh const& mesh, unsigned subset = 0)
   {
     // @TBD: support for 'undefined' (~0) subset, whole mesh should be rendered
-    rc.device->SetFVF(mesh.mBlueprint.fvfVertexDecl);
-    // the effect pass is already active, so the change has to be committed
-    rc.defaultEffect->SetBool("bVertexColorEnabled", (mesh.mBlueprint.fvfVertexDecl & D3DFVF_DIFFUSE) != 0);
+    ID3DXMesh& drawable = mesh.mBillboards.get() ? mesh.mBillboards->mesh() : *mesh.mNative;
+    rc.device->SetFVF(drawable.GetFVF());
+    // Warning: the effect pass is already active, so the flag needs CommitChanges().
+    rc.defaultEffect->SetBool("bVertexColorEnabled", (drawable.GetFVF() & D3DFVF_DIFFUSE) != 0);
     rc.defaultEffect->CommitChanges();
     DX_MSG("draw all subsets") =
-      mesh.mNative->DrawSubset(subset);
+      drawable.DrawSubset(subset);
   }
 } // namespace
 
@@ -370,6 +396,24 @@ void update(Dx9RenderableScene& scene, float time)
 void process(Dx9RenderableScene& scene)
 {
   scene.process();
+}
+
+void screenAxes(Dx9RenderableScene const& scene, size_t actor, D3DXVECTOR3& right, D3DXVECTOR3& up)
+{
+  unsigned const cameraIndex = scene.mBlueprint.defaultCameraIndex;
+  D3DXMATRIX camera;
+  toNative(camera, scene.mState.matrices[scene.mState.camera2XformIndex[cameraIndex]]);
+  D3DXMATRIX world;
+  toNative(world, scene.mState.matrices[scene.mState.actor2XformIndex[actor]]);
+  D3DXMATRIX worldToObject;
+  D3DXMatrixInverse(&worldToObject, 0, &world);
+
+  D3DXVECTOR3 const cameraRight(camera._11, camera._12, camera._13);
+  D3DXVECTOR3 const cameraUp(camera._21, camera._22, camera._23);
+  D3DXVec3TransformNormal(&right, &cameraRight, &worldToObject);
+  D3DXVec3TransformNormal(&up, &cameraUp, &worldToObject);
+  D3DXVec3Normalize(&right, &right);
+  D3DXVec3Normalize(&up, &up);
 }
 
 typedef Dx9RenderableScene  RenderableSceneT;
@@ -418,7 +462,13 @@ void render(RenderContext& rc, Dx9RenderableScene const& scene, int maxActors)
       if(animatedCamera)
       {
         ASSERT(cameraIndex >= 0 && cameraIndex < scene.mState.camera2XformIndex.size());
-        toNative(nativeMatrix, scene.mState.matrices[scene.mState.camera2XformIndex[cameraIndex]]);
+        CTransform::t_matrix camera = scene.mState.matrices[scene.mState.camera2XformIndex[cameraIndex]];
+        if(rc.cameraReflection)
+        {
+          CTransform::t_matrix unreflected = camera;
+          Mat34_mul(&camera, rc.cameraReflection, &unreflected);
+        }
+        toNative(nativeMatrix, camera);
       }
       else
       {

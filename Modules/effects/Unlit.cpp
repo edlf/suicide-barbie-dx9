@@ -10,14 +10,16 @@ struct Unlit::Impl : public CommonEffectImpl
 {
   PassInfo  passInfo;
 
-  // As on PSP: no lights, full white ambient. Must run after setupSurface(),
-  // which puts the material diffuse color into vMaterialAmbient.
+  // Warning: call after setupSurface(), which overwrites vMaterialAmbient.
   void setupAmbientOnly()
   {
     D3DXVECTOR4 white = D3DXVECTOR4(1,1,1,1);
     fx().SetValue("vMaterialAmbient", &white, sizeof(D3DXVECTOR4));
     fx().SetValue("vLightAmbient", &white, sizeof(D3DXVECTOR4));
     fx().SetInt("iNumLights", 0);
+    D3DXVECTOR4 black = D3DXVECTOR4(0,0,0,0);
+    fx().SetValue("vMaterialEmissive", &black, sizeof(D3DXVECTOR4));
+    fx().SetFloat("fLitAlpha", 1.0f);
   }
 };
 

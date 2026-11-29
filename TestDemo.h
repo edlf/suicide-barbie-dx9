@@ -61,17 +61,14 @@ class TestDemo : public mutalisk::BaseDemoPlayer
   TimelineT           timeline;
   float               timeOffset;
 
-  // HACK: mirror
   unsigned            phone2MirrorActorId;
   unsigned            phone2ReflectorActorId;
-  bool                frameContainsMirror;
 
 public:
   TestDemo() : timeOffset(0) {}
   void updateFrame(float t);
   void renderFrame();
   void drawMirrorFrame(Scene const& scene, unsigned mirrorActorId, unsigned reflectedActorId);
-  bool hasMirror() const { return frameContainsMirror; }
   std::wstring getSceneName();
 
 protected:

@@ -19,7 +19,6 @@ namespace mutalisk
       float                  znear;
       float                  zfar;
 
-      // a scene that is never loaded must be recognisable as such
       Scene() : renderable(0), startTime(-1.0f), znear(1.0f), zfar(50.0f) {}
     };
     typedef void(*OnDrawT)(mutalisk::RenderableSceneT const&);

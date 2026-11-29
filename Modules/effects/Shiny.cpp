@@ -58,36 +58,9 @@ struct Shiny::Impl : public CommonEffectImpl
     fx().SetInt("nDestBlend", D3DBLEND_ONE);
     fx().SetBool("bAlphaBlendEnable", true);
 
-    {
-      static float sx = 0.5f;
-      static float sy = 0.5f;
-      static float sz = 1;
-      static float oz = 1;
-      static D3DXMATRIX viewMatrix = D3DXMATRIX(
-        1,    0,   0,   0,
-        0,    1,   0,   0,
-        0,    0,   1,   0,
-        0,    0,   1,   1 );
-
-      D3DXMATRIX projMatrix;
-      static float x = 2.75f;
-      static float n = -0.5f;
-      static float z = 0.5f;
-      D3DXMatrixPerspectiveLH(&projMatrix, x, x, n, -100.0f);
-      projMatrix._41 = 0.0f;
-      projMatrix._42 = 0.0f;
-
-      static D3DXMATRIX postMatrix = D3DXMATRIX(
-        1,    0,   0,   0,
-        0,    1,   0,   0,
-        0,    0,   1,   0,
-        0.5,  0.5,   0,   1 );
-      D3DXMATRIX textureProjMatrix;
-      D3DXMatrixMultiply(&textureProjMatrix, &viewMatrix, &projMatrix);
-      D3DXMatrixMultiply(&textureProjMatrix, &textureProjMatrix, &postMatrix);
-      fx().SetMatrix("mTextureProjection", &textureProjMatrix);
-      fx().SetInt("nTextureProjType", 2); // @TBD: texture_projNORMAL
-    }
+    fx().SetFloat("fLitAlpha", 1.0f);
+    fx().SetValue("vUvScale", &D3DXVECTOR2(1.0f, 1.0f), sizeof(D3DXVECTOR2));
+    fx().SetInt("nTextureProjType", 2); // texture_projNORMAL
   }
 
 };

@@ -21,7 +21,7 @@ std::string& binary_input_utils::readString( std::string& str )
   unsigned size = readDword();
 
   if (size == 0) {
-    return std::string();
+    return str;
   }
 
   size_t pos = str.size();

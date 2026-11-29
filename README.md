@@ -14,6 +14,12 @@ Any key skips the intro. Unlike on PSP it plays after loading has finished, not 
 * Lua 5.5.1, used by the player and the exporter for the `.props` files, is in `ThirdParty`
 
 
+#### Packaging a release
+`package.ps1` builds the demo in Release and writes `build\package\SuicideBarbie.zip`: `ScenePlayer.exe`, the effect files, the D3DX DLL and the data the demo loads (the scenes' `dx9` folders, the intro images and the music), all in one folder, so the demo runs by opening `ScenePlayer.exe`.
+* `powershell -ExecutionPolicy Bypass -File package.ps1`, or `-Configuration Debug` for a Debug build
+* It builds only the demo, not the asset tools, so the FBX SDK is not needed
+
+
 #### Exporting the assets
 The exported DX9 data is committed, so this is only needed after changing a scene (`.fbx`, `.props` or textures) or the intro frames.
 * `Tools\ImportScene` is the exporter of the original repository ported to the FBX SDK 2020.3, for DX9 only; it exports every scene as the original did, apart from the details below

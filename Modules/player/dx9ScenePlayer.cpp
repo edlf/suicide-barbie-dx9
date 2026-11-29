@@ -30,6 +30,11 @@ struct Settings
 };
 static Settings gSettings;
 
+RenderableScene::SharedResources::Mesh::Mesh() {}
+RenderableScene::SharedResources::Mesh::~Mesh() {}
+RenderableScene::SharedResources::Texture::Texture() {}
+RenderableScene::SharedResources::Texture::~Texture() {}
+
 
 namespace {
   unsigned int indices2Faces(unsigned int indexCount, D3DPRIMITIVETYPE primitiveType)

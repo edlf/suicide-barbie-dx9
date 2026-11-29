@@ -13,13 +13,13 @@ namespace mutalisk
     struct Scene
     {
       std::auto_ptr<mutalisk::data::scene>  blueprint;
-      mutable RenderableSceneT*        renderable;
+      mutable std::unique_ptr<RenderableSceneT>  renderable;
       mutable float              startTime;
       std::string                pathPrefix;
       float                  znear;
       float                  zfar;
 
-      Scene() : renderable(0), startTime(-1.0f), znear(1.0f), zfar(50.0f) {}
+      Scene() : startTime(-1.0f), znear(1.0f), zfar(50.0f) {}
     };
     typedef void(*OnDrawT)(mutalisk::RenderableSceneT const&);
 

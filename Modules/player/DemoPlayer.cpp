@@ -43,8 +43,9 @@ BaseDemoPlayer::Scene const& BaseDemoPlayer::load(Scene& scene, std::string cons
   scene.pathPrefix = path;
   setResourcePath(mPathPrefix + path);
 
+  scene.renderable.reset();
   scene.blueprint = loadResource<mutalisk::data::scene>(fileName);
-  scene.renderable = prepare(renderContext, *scene.blueprint).release();
+  scene.renderable.reset(prepare(renderContext, *scene.blueprint).release());
   scene.startTime = -1.0f;
   scene.znear = 1.0f;
   scene.zfar = 50.0f;

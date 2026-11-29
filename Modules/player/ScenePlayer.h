@@ -32,12 +32,18 @@ struct CSkinnedAlgos
 
 struct RenderableScene
 {
+  // the constructors and destructors are defined where RenderableMesh and RenderableTexture are complete types,
+  // otherwise deleting them skips their destructors and leaks their device resources
   struct SharedResources {
     struct Mesh {
+      Mesh();
+      ~Mesh();
       std::auto_ptr<mutalisk::data::mesh>  blueprint;
       std::auto_ptr<RenderableMesh>      renderable;
     };
     struct Texture {
+      Texture();
+      ~Texture();
       std::auto_ptr<mutalisk::data::texture>  blueprint;
       std::auto_ptr<RenderableTexture>    renderable;
     };

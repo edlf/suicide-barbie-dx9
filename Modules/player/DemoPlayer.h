@@ -111,6 +111,13 @@ namespace mutalisk
     std::vector<Job>
             mJobQueue;*/
 
+  public:
+    // called after each scene is loaded, with the number loaded so far: for a loading bar
+    void (*onSceneLoaded)(void* context, unsigned loaded) = 0;
+    void* onSceneLoadedContext = 0;
+  private:
+    unsigned mScenesLoaded = 0;
+
 #if defined(MUTALISK_PSP)          //  texture streaming
   public:
     BaseDemoPlayer()

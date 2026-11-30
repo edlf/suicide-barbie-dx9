@@ -29,6 +29,10 @@ public:
   bool isPlaying() const;
   // position in the file, only meaningful while playing
   double position() const;
+#if defined _XBOX
+  // the last seek and how long the sound took to start, for the debug overlay
+  std::string debugText() const;
+#endif
 
 private:
   MusicPlayer(MusicPlayer const&);

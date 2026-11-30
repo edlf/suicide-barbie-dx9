@@ -58,6 +58,9 @@ BaseDemoPlayer::Scene const& BaseDemoPlayer::load(Scene& scene, std::string cons
   scene.startTime = -1.0f;
   scene.znear = 1.0f;
   scene.zfar = 50.0f;
+  ++mScenesLoaded;
+  if(onSceneLoaded)
+    onSceneLoaded(onSceneLoadedContext, mScenesLoaded);
   return scene;
 }
 

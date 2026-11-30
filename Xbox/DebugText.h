@@ -14,6 +14,8 @@ namespace debug_text
   float width(char const* text, float scale);
   // a rectangle blended over the screen by the color's alpha
   void fill(IDirect3DDevice8& device, float left, float top, float width, float height, D3DCOLOR color);
+  // a whole frame of a progress bar under a label, part from 0 to 1, for unpacking and loading
+  void progress(IDirect3DDevice8& device, char const* label, float part, float textScale);
 }
 
 #endif // XBOX_DEBUG_TEXT_H_

@@ -150,15 +150,25 @@ namespace {
   DWORD const XprMagic = 'X' | ('P' << 8) | ('R' << 16) | ('0' << 24);
   DWORD const XprEnd = 0xffffffff;
 
+  // Read by the loader thread, so that the disc is not read during a frame: a scene waits for its bundle
+  // only when it is drawn before the bundle arrived. Freed once the GPU passed the frames that used it.
   struct Bundle
   {
+    enum State { Loading, Ready, Failed };
+
+    std::string folder;
     unsigned users;
+    volatile LONG state;
+    bool registered;
+    // set when it is no longer used: freed once the GPU passed this fence
+    DWORD fence;
     std::vector<unsigned char> headers;
     void* pixels;
     std::vector<IDirect3DTexture8*> textures;
     std::vector<std::string> names;
 
-    Bundle() : users(0), pixels(0) {}
+    explicit Bundle(std::string const& folder_)
+    : folder(folder_), users(0), state(Loading), registered(false), fence(0), pixels(0) {}
     ~Bundle()
     {
       if(pixels)
@@ -167,6 +177,8 @@ namespace {
   };
   typedef std::map<std::string, Bundle*> BundlesT;
   BundlesT gBundles;
+  // no longer used, waiting for their fence or for the loader to finish with them
+  std::vector<Bundle*> gRetired;
 
   std::vector<XboxRenderableScene*> gScenes;
 
@@ -184,16 +196,15 @@ namespace {
     OutputDebugStringA(message);
   }
 
-  // loads folder\textures.xpr and the names in folder\textures.txt; null when either is missing
-  Bundle* readBundle(std::string const& folder)
+  // on the loader thread: folder\textures.xpr and the names in folder\textures.txt
+  bool readBundle(Bundle& bundle)
   {
-    std::auto_ptr<Bundle> bundle(new Bundle());
-
+    std::string const& folder = bundle.folder;
     FILE* list = fopen((folder + "textures.txt").c_str(), "rb");
     if(!list)
     {
       say("no texture list in %s\n", folder);
-      return 0;
+      return false;
     }
     char line[MAX_PATH];
     while(fgets(line, sizeof(line), list))
@@ -202,7 +213,7 @@ namespace {
       while(!name.empty() && (name[name.size() - 1] == '\n' || name[name.size() - 1] == '\r'))
         name.resize(name.size() - 1);
       if(!name.empty())
-        bundle->names.push_back(lowerCase(name));
+        bundle.names.push_back(lowerCase(name));
     }
     fclose(list);
 
@@ -210,46 +221,129 @@ namespace {
     if(!file)
     {
       say("no texture bundle in %s\n", folder);
-      return 0;
+      return false;
     }
     XprHeader header;
     bool good = fread(&header, sizeof(header), 1, file) == 1 && header.magic == XprMagic
       && header.headerSize > sizeof(header) && header.totalSize >= header.headerSize;
     if(good)
     {
-      bundle->headers.resize(header.headerSize - sizeof(header));
+      bundle.headers.resize(header.headerSize - sizeof(header));
       DWORD const pixelSize = header.totalSize - header.headerSize;
-      bundle->pixels = D3D_AllocContiguousMemory(pixelSize, D3DTEXTURE_ALIGNMENT);
-      good = bundle->pixels
-        && fread(&bundle->headers[0], bundle->headers.size(), 1, file) == 1
-        && fread(bundle->pixels, pixelSize, 1, file) == 1;
+      // the bundles let go at the same load point are freed a few frames later: wait for their memory
+      for(int attempt = 0; attempt < 300 && !bundle.pixels; ++attempt)
+      {
+        bundle.pixels = D3D_AllocContiguousMemory(pixelSize, D3DTEXTURE_ALIGNMENT);
+        if(!bundle.pixels)
+          Sleep(10);
+      }
+      good = bundle.pixels
+        && fread(&bundle.headers[0], bundle.headers.size(), 1, file) == 1
+        && fread(bundle.pixels, pixelSize, 1, file) == 1;
     }
     fclose(file);
     if(!good)
-    {
       say("cannot read the texture bundle in %s\n", folder);
-      return 0;
-    }
+    return good;
+  }
 
+  // on the main thread: points the texture headers at the pixels
+  void registerBundle(Bundle& bundle)
+  {
+    if(bundle.registered || bundle.state != Bundle::Ready)
+      return;
+    bundle.registered = true;
     // the texture headers follow each other up to the end marker
-    unsigned char* resource = &bundle->headers[0];
-    unsigned char* const end = resource + bundle->headers.size();
+    unsigned char* resource = &bundle.headers[0];
+    unsigned char* const end = resource + bundle.headers.size();
     while(resource + sizeof(DWORD) <= end && *reinterpret_cast<DWORD*>(resource) != XprEnd)
     {
       D3DResource* const header = reinterpret_cast<D3DResource*>(resource);
       if((header->Common & D3DCOMMON_TYPE_MASK) != D3DCOMMON_TYPE_TEXTURE)
       {
-        say("unexpected resource in the texture bundle in %s\n", folder);
+        say("unexpected resource in the texture bundle in %s\n", bundle.folder);
         break;
       }
       IDirect3DTexture8* const texture = reinterpret_cast<IDirect3DTexture8*>(resource);
-      texture->Register(bundle->pixels);
-      bundle->textures.push_back(texture);
+      texture->Register(bundle.pixels);
+      bundle.textures.push_back(texture);
       resource += sizeof(D3DTexture);
     }
-    if(bundle->textures.size() != bundle->names.size())
-      say("the texture list does not match the bundle in %s\n", folder);
-    return bundle.release();
+    if(bundle.textures.size() != bundle.names.size())
+      say("the texture list does not match the bundle in %s\n", bundle.folder);
+  }
+
+  // reads the bundles asked for, one after the other
+  class Loader
+  {
+  public:
+    Loader() : mThread(0), mWake(0) {}
+
+    void request(Bundle* bundle)
+    {
+      if(!mThread)
+      {
+        InitializeCriticalSection(&mLock);
+        mWake = CreateEvent(NULL, FALSE, FALSE, NULL);
+        mThread = CreateThread(NULL, 0, &Loader::entry, this, 0, NULL);
+      }
+      EnterCriticalSection(&mLock);
+      mQueue.push_back(bundle);
+      LeaveCriticalSection(&mLock);
+      SetEvent(mWake);
+    }
+
+  private:
+    static DWORD WINAPI entry(LPVOID context)
+    {
+      static_cast<Loader*>(context)->work();
+      return 0;
+    }
+
+    void work()
+    {
+      for(;;)
+      {
+        WaitForSingleObject(mWake, INFINITE);
+        for(;;)
+        {
+          EnterCriticalSection(&mLock);
+          Bundle* const bundle = mQueue.empty() ? 0 : mQueue.front();
+          if(bundle)
+            mQueue.erase(mQueue.begin());
+          LeaveCriticalSection(&mLock);
+          if(!bundle)
+            break;
+          InterlockedExchange(const_cast<LONG*>(&bundle->state), readBundle(*bundle) ? Bundle::Ready : Bundle::Failed);
+        }
+      }
+    }
+
+    HANDLE mThread;
+    HANDLE mWake;
+    CRITICAL_SECTION mLock;
+    std::vector<Bundle*> mQueue;
+  };
+  Loader gLoader;
+
+  // frees the retired bundles the GPU and the loader are done with; with wait, also the ones the GPU
+  // still reads, after it finished with them
+  void collectRetired(bool wait)
+  {
+    for(size_t q = 0; q < gRetired.size(); )
+    {
+      Bundle* const bundle = gRetired[q];
+      bool const loaded = bundle->state != Bundle::Loading;
+      if(loaded && wait)
+        D3DDevice_BlockOnFence(bundle->fence);
+      if(loaded && !D3DDevice_IsFencePending(bundle->fence))
+      {
+        delete bundle;
+        gRetired.erase(gRetired.begin() + q);
+      }
+      else
+        ++q;
+    }
   }
 
   Bundle* acquireBundle(std::string const& folder)
@@ -258,13 +352,33 @@ namespace {
     Bundle* bundle = (found != gBundles.end()) ? found->second : 0;
     if(!bundle)
     {
-      bundle = readBundle(folder);
+      // let go of a moment ago, as when going back and forth: taken back as it is
+      for(size_t q = 0; q < gRetired.size() && !bundle; ++q)
+        if(gRetired[q]->folder == folder)
+        {
+          bundle = gRetired[q];
+          gRetired.erase(gRetired.begin() + q);
+        }
       if(!bundle)
-        return 0;
+      {
+        bundle = new Bundle(folder);
+        gLoader.request(bundle);
+      }
       gBundles[folder] = bundle;
     }
     ++bundle->users;
     return bundle;
+  }
+
+  // waits for the loader to read it, freeing what it can meanwhile, as the loader may wait for that memory
+  void waitFor(Bundle& bundle)
+  {
+    while(bundle.state == Bundle::Loading)
+    {
+      collectRetired(true);
+      Sleep(1);
+    }
+    registerBundle(bundle);
   }
 
   void releaseBundle(std::string const& folder)
@@ -272,11 +386,11 @@ namespace {
     BundlesT::iterator const found = gBundles.find(folder);
     if(found == gBundles.end() || --found->second->users > 0)
       return;
-    // the GPU may still read the pixels for the frames in flight
-    D3DDevice_BlockUntilIdle();
+    // the texture stages may still name its textures
     for(DWORD stage = 0; stage < 4; ++stage)
       D3DDevice_SetTexture(stage, NULL);
-    delete found->second;
+    found->second->fence = D3DDevice_InsertFence();
+    gRetired.push_back(found->second);
     gBundles.erase(found);
   }
 
@@ -289,7 +403,7 @@ RenderableMesh::RenderableMesh(mutalisk::data::mesh const& blueprint)
 }
 
 XboxRenderableScene::XboxRenderableScene(mutalisk::data::scene const& blueprint)
-: RenderableScene(blueprint), mTexturesLoaded(false), mLastDrawn(0)
+: RenderableScene(blueprint), mTexturesLoaded(false), mTexturesBound(false), mLastDrawn(0)
 {
   gScenes.push_back(this);
 }
@@ -305,8 +419,31 @@ void loadTextures(XboxRenderableScene& scene)
   if(scene.mTexturesLoaded)
     return;
   scene.mTexturesLoaded = true;
-  Bundle* const bundle = scene.mBlueprint.textureIds.empty() ? 0 : acquireBundle(scene.mTextureFolder);
-  if(!bundle)
+  scene.mTexturesBound = false;
+  // only asked for here: the loader reads it, and the scene takes its textures when it is drawn
+  if(!scene.mBlueprint.textureIds.empty())
+    acquireBundle(scene.mTextureFolder);
+}
+
+void updateTextureLoading()
+{
+  collectRetired(false);
+}
+
+// the scene's textures from its bundle, waiting for it if the loader has not read it yet
+void bindTextures(XboxRenderableScene& scene)
+{
+  if(!scene.mTexturesLoaded || scene.mTexturesBound)
+    return;
+  scene.mTexturesBound = true;
+  if(scene.mBlueprint.textureIds.empty())
+    return;
+  BundlesT::iterator const it = gBundles.find(scene.mTextureFolder);
+  if(it == gBundles.end())
+    return;
+  Bundle* const bundle = it->second;
+  waitFor(*bundle);
+  if(bundle->state != Bundle::Ready)
     return;
 
   for(size_t q = 0; q < scene.mBlueprint.textureIds.size(); ++q)
@@ -328,6 +465,7 @@ void unloadTextures(XboxRenderableScene& scene)
   if(!scene.mTexturesLoaded)
     return;
   scene.mTexturesLoaded = false;
+  scene.mTexturesBound = false;
   for(size_t q = 0; q < scene.mNativeResources.textures.size(); ++q)
     scene.mNativeResources.textures[q] = 0;
   if(!scene.mBlueprint.textureIds.empty())
@@ -688,6 +826,7 @@ void render(RenderContext& rc, XboxRenderableScene const& scene, int maxActors)
         unloadTextures(*gScenes[q]);
     loadTextures(drawn);
   }
+  bindTextures(drawn);
   drawn.mLastDrawn = now;
 
   bool animatedActors = gSettings.forceAnimatedActors;

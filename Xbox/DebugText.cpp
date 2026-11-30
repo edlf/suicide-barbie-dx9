@@ -1,5 +1,6 @@
 #include "DebugText.h"
 
+#include <stdio.h>
 #include <vector>
 
 namespace
@@ -143,6 +144,28 @@ void draw(IDirect3DDevice8& device, char const* text, float left, float top, flo
   device.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
   device.SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
   device.DrawPrimitiveUP(D3DPT_QUADLIST, (UINT)vertices.size() / 4, &vertices[0], sizeof(Vertex));
+}
+
+void progress(IDirect3DDevice8& device, char const* label, float part, float textScale)
+{
+  part = (part < 0.0f) ? 0.0f : (part > 1.0f) ? 1.0f : part;
+  D3DVIEWPORT8 viewport;
+  device.GetViewport(&viewport);
+  float const scale = 2.0f * textScale;
+  float const barWidth = viewport.Width * 0.5f, barHeight = 12.0f * textScale;
+  float const left = viewport.X + (viewport.Width - barWidth) * 0.5f;
+  float const top = viewport.Y + viewport.Height * 0.5f;
+  char text[96];
+  _snprintf(text, sizeof(text), "%s  %d%%", label, static_cast<int>(part * 100.0f));
+  text[sizeof(text) - 1] = 0;
+
+  device.Clear(0, NULL, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
+  device.BeginScene();
+  draw(device, text, left, top - 18.0f * textScale - 9.0f * scale, scale, D3DCOLOR_XRGB(200, 200, 200));
+  fill(device, left, top, barWidth, barHeight, D3DCOLOR_ARGB(255, 40, 40, 40));
+  fill(device, left, top, barWidth * part, barHeight, D3DCOLOR_ARGB(255, 200, 200, 200));
+  device.EndScene();
+  device.Present(NULL, NULL, NULL, NULL);
 }
 
 float width(char const* text, float scale)

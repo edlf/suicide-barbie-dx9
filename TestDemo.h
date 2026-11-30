@@ -67,6 +67,8 @@ class TestDemo : public mutalisk::BaseDemoPlayer
 
 public:
   TestDemo() : timeOffset(0), finished(false) {}
+  // the scenes start() loads, for a loading bar
+  static unsigned sceneCount() { return sizeof(Scenes) / sizeof(Scene); }
   // past the end of the demo, as quitDemo() marks it on the Xbox
   bool isFinished() const { return finished; }
   void updateFrame(float t);

@@ -88,6 +88,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="DebugText.cpp" />
+    <ClCompile Include="DiscCache.cpp" />
     <ClCompile Include="XboxMain.cpp" />
     <ClCompile Include="XboxMenu.cpp" />
     <ClCompile Include="XboxRuntime.cpp" />
@@ -132,6 +133,7 @@
     <ClInclude Include="$(RepoRoot)Modules\mutalisk\xboxPlatform.h" />
     <ClInclude Include="$(RepoRoot)Modules\player\xboxScenePlayer.h" />
     <ClInclude Include="DebugText.h" />
+    <ClInclude Include="DiscCache.h" />
     <ClInclude Include="XboxMenu.h" />
     <ClInclude Include="compat\stdint.h" />
     <ClInclude Include="compat\XboxCompat.h" />
@@ -149,20 +151,28 @@
     <Error Condition="'$(RXDK_LIBS)' == '' Or !Exists('$(RXDK_LIBS)')" Text="RXDK is not installed: RXDK_LIBS must point to its xbox folder." />
   </Target>
 
-  <!-- the .xbe, the scene data it loads, and the disc image -->
+  <!-- the .xbe, the data it loads packed into assets.zip, and the disc image: the disc holds only the two -->
   <Target Name="MakeXboxImage" AfterTargets="Build">
+    <PropertyGroup>
+      <AssetDir>$(OutDir)assets\</AssetDir>
+    </PropertyGroup>
     <ItemGroup>
       <!-- the scenes; their textures are bundled below -->
       <SceneData Include="$(RepoRoot)BarbieData\**\dx9\*.msk;$(RepoRoot)BarbieData\**\dx9\*.man;$(RepoRoot)BarbieData\**\dx9\*.msh" />
       <IntroData Include="$(RepoRoot)BarbieData\intro\*.tga;$(RepoRoot)BarbieData\intro\*.bin" />
+      <!-- anything else in the disc folder, as the loose data of earlier builds -->
+      <StaleDisc Include="$(DiscDir)**\*" Exclude="$(DiscDir)default.xbe;$(DiscDir)assets.zip" />
     </ItemGroup>
     <Exec Command="&quot;$(RXDK_LIBS)bin\patchSubsystem.exe&quot; -i=&quot;$(OutDir)$(TargetName).exe&quot; -s=0x000E" />
+    <Delete Files="@(StaleDisc)" />
+    <RemoveDir Directories="@(StaleDisc->'%(RootDir)%(Directory)')" Condition="'@(StaleDisc)' != ''" />
     <MakeDir Directories="$(DiscDir)" />
     <Exec Command="&quot;$(RXDK_LIBS)bin\imagebld.exe&quot; /in:&quot;$(OutDir)$(TargetName).exe&quot; /out:&quot;$(DiscDir)default.xbe&quot; /nologo /stack:65536 /debug /nolibwarn" />
-    <Copy SourceFiles="@(SceneData)" DestinationFiles="@(SceneData->'$(DiscDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(IntroData)" DestinationFolder="$(DiscDir)intro" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(RepoRoot)BarbieData\music\suicidebarbie.wma" DestinationFolder="$(DiscDir)music" SkipUnchangedFiles="true" />
-    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)BuildTextureBundles.ps1&quot; -DataRoot &quot;$(RepoRoot)BarbieData&quot; -OutDir &quot;$(DiscDir.TrimEnd('\'))&quot; -WorkDir &quot;$(RepoRoot)build\xbox\textures&quot; -Bundler &quot;$(RXDK_LIBS)bin\bundler.exe&quot;" />
+    <Copy SourceFiles="@(SceneData)" DestinationFiles="@(SceneData->'$(AssetDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(IntroData)" DestinationFolder="$(AssetDir)intro" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(RepoRoot)BarbieData\music\suicidebarbie.wma" DestinationFolder="$(AssetDir)music" SkipUnchangedFiles="true" />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)BuildTextureBundles.ps1&quot; -DataRoot &quot;$(RepoRoot)BarbieData&quot; -OutDir &quot;$(AssetDir.TrimEnd('\'))&quot; -WorkDir &quot;$(RepoRoot)build\xbox\textures&quot; -Bundler &quot;$(RXDK_LIBS)bin\bundler.exe&quot;" />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)PackAssets.ps1&quot; -AssetDir &quot;$(AssetDir.TrimEnd('\'))&quot; -Zip &quot;$(DiscDir)assets.zip&quot;" />
     <Delete Files="$(OutDir)$(TargetName).iso" />
     <Exec Command="&quot;$(RXDK_LIBS)bin\xdvdfs.exe&quot; pack &quot;$(DiscDir.TrimEnd('\'))&quot; &quot;$(OutDir)$(TargetName).iso&quot;" />
     <Message Importance="high" Text="Xbox disc image: $(OutDir)$(TargetName).iso" />

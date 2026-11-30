@@ -85,7 +85,8 @@ struct XboxRenderableScene : public RenderableScene
   // The textures come from the bundle of the scene's folder (textures.xpr, Xbox\BuildTextureBundles.ps1),
   // loaded and unloaded at the load points of the PSP release, see loadTextures().
   std::string        mTextureFolder;
-  bool          mTexturesLoaded;
+  bool          mTexturesLoaded;  // its bundle asked for
+  bool          mTexturesBound;   // its textures taken from the bundle, once read
   DWORD          mLastDrawn;    // GetTickCount() of the last frame it was drawn in
 };
 
@@ -100,8 +101,12 @@ void render(RenderContext& rc, XboxRenderableScene const& scene, int maxActors =
 // The textures of a scene, from its folder's bundle, shared by the scenes of one folder.
 // A scene drawn without its textures loads them then, as when scrubbing back, and the textures of the
 // scenes not drawn in the last two seconds are unloaded with it, so that memory stays bounded.
+// The bundles are read on a thread of their own, so that the load points do not read the disc during a
+// frame; a scene drawn before its bundle arrived waits for it.
 void loadTextures(XboxRenderableScene& scene);
 void unloadTextures(XboxRenderableScene& scene);
+// once a frame: frees the bundles let go of, once the GPU is done with them
+void updateTextureLoading();
 
 // for Particles.cpp: replaces the mesh by camera facing quads
 void setBillboards(RenderableMesh& mesh, std::vector<Billboard> const& billboards);

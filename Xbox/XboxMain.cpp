@@ -22,12 +22,11 @@
 #include "../Intro.h"
 #include "../TestDemo.h"
 #include "DebugText.h"
+#include "DiscCache.h"
 #include "XboxMenu.h"
 
 namespace
 {
-  // the disc the title runs from
-  char const* const DataRoot = "D:\\";
   // the first frame after loading reports the whole loading time, as on PC
   float const MaxFrameSeconds = 0.1f;
 
@@ -203,6 +202,20 @@ namespace
     return device;
   }
 
+  // the progress of loading the scenes
+  struct LoadingBar
+  {
+    IDirect3DDevice8* device;
+    float textScale;
+    unsigned scenes;
+
+    static void sceneLoaded(void* context, unsigned loaded)
+    {
+      LoadingBar const& bar = *static_cast<LoadingBar*>(context);
+      debug_text::progress(*bar.device, "Loading", bar.scenes ? static_cast<float>(loaded) / bar.scenes : 1.0f, bar.textScale);
+    }
+  };
+
   // a plain color on screen, for loading and for errors
   void showColor(IDirect3DDevice8& device, D3DCOLOR color)
   {
@@ -332,21 +345,31 @@ void __cdecl main()
   // black while loading
   showColor(*device, D3DCOLOR_XRGB(0, 0, 0));
   mutalisk::effects::gContext.device = device;
+  float const loadingTextScale = gFullScreen.height / 480.0f;
+  // the data from the hard disk, unpacked there from the disc's assets.zip the first time
+  std::string dataRoot;
 
   Intro intro;
   std::auto_ptr<TestDemo> demo;
   mutalisk::ScreenEffects screenEffects;
   try
   {
-    intro.onCreateDevice(*device, std::string(DataRoot) + "intro\\");
+    dataRoot = cacheDisc(*device, loadingTextScale);
+    intro.onCreateDevice(*device, dataRoot + "intro\\");
     if(FAILED(intro.onResetDevice()))
       throw std::runtime_error("cannot create the intro buffers");
     screenEffects.onCreateDevice(*device);
 
     demo.reset(new TestDemo());
-    demo->setPath(DataRoot);
+    demo->setPath(dataRoot);
     demo->platformSetup(*device);
+    // a loading bar, a step for each scene
+    LoadingBar loadingBar = { device, loadingTextScale, TestDemo::sceneCount() };
+    demo->onSceneLoaded = &LoadingBar::sceneLoaded;
+    demo->onSceneLoadedContext = &loadingBar;
+    LoadingBar::sceneLoaded(&loadingBar, 0);
     demo->start();
+    demo->onSceneLoaded = 0;
   }
   catch(std::exception const& error)
   {
@@ -361,7 +384,7 @@ void __cdecl main()
   std::string musicError;
   try
   {
-    music.load(std::string(DataRoot) + "music\\suicidebarbie.wma");
+    music.load(dataRoot + "music\\suicidebarbie.wma");
   }
   catch(std::exception const& error)
   {
@@ -495,6 +518,7 @@ void __cdecl main()
       // ending can be watched and scrubbed: it quits once both are closed
       if(demo->isFinished() && !showTime && !menu.isOpen())
         XLaunchNewImage(NULL, NULL);
+      mutalisk::updateTextureLoading();
       demo->renderFrame();
       renderScreenEffects(screenEffects, *demo, static_cast<float>(clock.time()));
       if(showTime)
@@ -504,14 +528,14 @@ void __cdecl main()
         GlobalMemoryStatus(&memory);
         float const average = frameTimes.average();
         char text[256];
-        _snprintf(text, sizeof(text), "demoTime: %0.2f @ %0.2f  free: %0.1f MB\nmusic: %s %0.2f\n"
-          "frame: %0.1f ms  avg %0.1f (%0.0f fps)  max %0.1f", clock.time(), clock.speed(),
-          memory.dwAvailPhys / (1024.0 * 1024.0), music.isPlaying() ? "playing" : "stopped", music.position(),
-          frameTimes.last() * 1000.0f, average * 1000.0f, average > 0.0f ? 1.0f / average : 0.0f, frameTimes.worst() * 1000.0f);
+        _snprintf(text, sizeof(text), "demoTime: %0.2f @ %0.2f  free: %0.1f MB  data: %s\nmusic: %s %0.2f\n"
+          "frame: %0.1f ms  avg %0.1f (%0.0f fps)  max %0.1f\n%s", clock.time(), clock.speed(),
+          memory.dwAvailPhys / (1024.0 * 1024.0), dataRoot.c_str(), music.isPlaying() ? "playing" : "stopped", music.position(),
+          frameTimes.last() * 1000.0f, average * 1000.0f, average > 0.0f ? 1.0f / average : 0.0f, frameTimes.worst() * 1000.0f, music.debugText().c_str());
         debug_text::draw(*device, text, 24.0f * textScale, 24.0f * textScale, 2.0f * textScale, D3DCOLOR_XRGB(255, 255, 0));
         frameTimes.drawGraph(*device, 24.0f * textScale, fullScreen.height - 104.0f * textScale, 2.0f * textScale);
         if(!musicError.empty())
-          debug_text::draw(*device, musicError.c_str(), 24.0f * textScale, 84.0f * textScale, 2.0f * textScale, D3DCOLOR_XRGB(255, 80, 80));
+          debug_text::draw(*device, musicError.c_str(), 24.0f * textScale, 102.0f * textScale, 2.0f * textScale, D3DCOLOR_XRGB(255, 80, 80));
       }
       if(menu.isOpen())
       {

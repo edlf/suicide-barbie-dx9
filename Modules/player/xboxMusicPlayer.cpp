@@ -46,9 +46,11 @@ struct MusicPlayer::Stream
   , request(NoRequest), requestedSeconds(0.0)
   , playing(false), startSeconds(0.0), queuedBytes(0)
   , clockStarted(false), anchorSeconds(0.0), anchorSample(0), lastSample(0), lastSeconds(0.0)
+  , lastSeekWanted(0), lastSeekActual(0), lastSeekFound(true), lastSeekMilliseconds(0), lastStartMilliseconds(0)
   , active(false), ended(false), skipBytes(0)
   {
     InitializeCriticalSection(&lock);
+    requestedAt.QuadPart = 0;
     buffers.resize(PacketCount * PacketBytes);
     for(unsigned q = 0; q < PacketCount; ++q)
     {
@@ -112,17 +114,41 @@ struct MusicPlayer::Stream
     }
   }
 
-  // seeks to a packet of the file before the time, then skips the decoded samples up to it
+  // seeks to a packet of the file before the time, then skips the decoded samples up to it.
+  // The file has no index: a seek lands up to a second off, either way. Landing after the time, it asks
+  // a little earlier again, rather than decoding the whole track from the start up to it, which took
+  // seconds late in the demo and left it standing still on resuming.
   void start(double seconds)
   {
+    LARGE_INTEGER began;
+    QueryPerformanceCounter(&began);
     DWORD const wanted = static_cast<DWORD>(seconds * 1000.0);
     DWORD actual = 0;
-    if(FAILED(decoder->SeekToTime(wanted, &actual)) || actual > wanted)
+    bool found = false;
+    for(DWORD earlier = 0; !found && earlier <= 8000; earlier += 1000)
+    {
+      DWORD const asked = (wanted > earlier) ? wanted - earlier : 0;
+      found = SUCCEEDED(decoder->SeekToTime(asked, &actual)) && actual <= wanted;
+      if(asked == 0)
+        break;
+    }
+    if(!found)
     {
       decoder->SeekToTime(0, &actual);
       actual = 0;
     }
     skipBytes = static_cast<DWORD>((seconds - actual / 1000.0) * bytesPerSecond) / blockAlign * blockAlign;
+    LARGE_INTEGER now, frequency;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&frequency);
+    {
+      Lock locked(lock);
+      lastSeekWanted = wanted;
+      lastSeekActual = actual;
+      lastSeekFound = found;
+      lastSeekMilliseconds = static_cast<DWORD>((now.QuadPart - began.QuadPart) * 1000 / frequency.QuadPart);
+      requestedAt = began;
+    }
     ended = false;
     active = true;
     Lock locked(lock);
@@ -194,6 +220,10 @@ struct MusicPlayer::Stream
           clockStarted = true;
           anchorSeconds = lastSeconds = startSeconds;
           anchorSample = lastSample = DirectSoundGetSampleTime();
+          LARGE_INTEGER now, frequency;
+          QueryPerformanceCounter(&now);
+          QueryPerformanceFrequency(&frequency);
+          lastStartMilliseconds = static_cast<DWORD>((now.QuadPart - requestedAt.QuadPart) * 1000 / frequency.QuadPart);
         }
       }
     }
@@ -236,6 +266,13 @@ struct MusicPlayer::Stream
   DWORD anchorSample;
   DWORD lastSample;
   double lastSeconds;
+  // under the lock: the last seek, for the debug overlay
+  DWORD lastSeekWanted;
+  DWORD lastSeekActual;
+  bool lastSeekFound;
+  DWORD lastSeekMilliseconds;
+  DWORD lastStartMilliseconds;
+  LARGE_INTEGER requestedAt;
 
   // the thread's own
   bool active;
@@ -264,7 +301,9 @@ void MusicPlayer::load(std::string const& path)
   std::auto_ptr<Stream> stream(new Stream());
 
   WAVEFORMATEX compressed;
-  if(FAILED(WmaCreateDecoderEx(path.c_str(), NULL, FALSE, LookaheadBytes, 1, 0, &compressed, &stream->decoder)))
+  // yields as it decodes (yield rate 1): with 0 it kept the one CPU for a whole packet, and the frame
+  // being drawn waited
+  if(FAILED(WmaCreateDecoderEx(path.c_str(), NULL, FALSE, LookaheadBytes, 1, 1, &compressed, &stream->decoder)))
     throw std::runtime_error("cannot open the music: " + path);
   WMAXMOFileHeader header;
   if(FAILED(stream->decoder->GetFileHeader(&header)))
@@ -339,6 +378,20 @@ bool MusicPlayer::isPlaying() const
     return false;
   Lock locked(mStream->lock);
   return mStream->playing;
+}
+
+std::string MusicPlayer::debugText() const
+{
+  if(!mStream)
+    return "no music";
+  Stream& s = *mStream;
+  Lock locked(s.lock);
+  char text[128];
+  _snprintf(text, sizeof(text), "seek %0.2f to %0.2f%s in %u ms, sound after %u ms",
+    s.lastSeekWanted / 1000.0, s.lastSeekActual / 1000.0, s.lastSeekFound ? "" : " (from 0)",
+    s.lastSeekMilliseconds, s.lastStartMilliseconds);
+  text[sizeof(text) - 1] = 0;
+  return text;
 }
 
 double MusicPlayer::position() const

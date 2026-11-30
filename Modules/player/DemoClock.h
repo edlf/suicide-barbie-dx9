@@ -18,6 +18,8 @@ namespace mutalisk
     double time() const { return mTime; }
     double speed() const { return mSpeed; }
     bool isPaused() const { return mPaused; }
+    // whether the viewer changed the time before the last advance(), or it was the first
+    bool hasJumped() const { return mJumped; }
 
     void setTime(double seconds);
     void togglePause();
@@ -38,6 +40,7 @@ namespace mutalisk
     double mSpeed;
     double mTimeAfterLastAdvance;
     bool mPaused;
+    bool mJumped;
     // stopped by the clock, to be started again; not when the music has played to its end
     bool mMusicHalted;
   };

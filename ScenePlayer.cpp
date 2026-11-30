@@ -456,6 +456,8 @@ void CALLBACK OnFrameMove( IDirect3DDevice9* pd3dDevice, double fTime, float fEl
     return;
   }
   gClock.advance(fElapsedTime);
+  if (gClock.hasJumped())
+    gDemo->jumpTo((float) gClock.time());
   gDemo->updateFrame((float) gClock.time());
   if (gDemo->isFinished())
     PostMessage(DXUTGetHWND(), WM_CLOSE, 0, 0);

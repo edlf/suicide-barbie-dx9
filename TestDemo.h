@@ -59,6 +59,8 @@ class TestDemo : public mutalisk::BaseDemoPlayer
 
   Scenes              scn;
   TimelineT           timeline;
+  // the scenes' items of the timeline, replayed by jumpTo()
+  std::vector<Item>   sceneItems;
   float               timeOffset;
   bool                finished;
 
@@ -71,6 +73,8 @@ public:
   static unsigned sceneCount() { return sizeof(Scenes) / sizeof(Scene); }
   // past the end of the demo, as quitDemo() marks it
   bool isFinished() const { return finished; }
+  // after the time was changed by the viewer: the scenes continue as if the demo had played up to it
+  void jumpTo(float t);
   void updateFrame(float t);
   void renderFrame();
   void drawMirrorFrame(Scene const& scene, unsigned mirrorActorId, unsigned reflectedActorId);

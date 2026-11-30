@@ -513,6 +513,8 @@ void __cdecl main()
       clock.advance(seconds);
       frameTimes.addStep(clock.time() - timeBefore);
 
+      if(clock.hasJumped())
+        demo->jumpTo(static_cast<float>(clock.time()));
       demo->updateFrame(static_cast<float>(clock.time()));
       // at the end, as the PSP release quits; not while the overlay or the menu is open, so that the
       // ending can be watched and scrubbed: it quits once both are closed

@@ -5,6 +5,26 @@
 
 #define S_FUNC(f) (&SelfT::f)
 
+namespace
+{
+  // a scene's clock started at 0 would read as not started
+  float const FirstFrameDelay = 0.001f;
+}
+
+// Plays the scenes' items from the start up to the time, only starting the scenes' clocks: a scene the
+// viewer jumped into, or back to, continues from where its item started rather than from the jump.
+void TestDemo::jumpTo(float t)
+{
+  restartAllScenes();
+  setPhase(ClockPhase);
+  for(size_t q = 0; q < sceneItems.size() && sceneItems[q].startFrame <= mutalisk::timeToFrame(t); ++q)
+  {
+    setTime(static_cast<float>(sceneItems[q].startFrame) / mutalisk::FramesPerSecond + FirstFrameDelay);
+    (this->*sceneItems[q].func)();
+  }
+  setTime(t);
+}
+
 void TestDemo::updateFrame(float t)
 {
   setTime(t + timeOffset);
@@ -185,6 +205,7 @@ void TestDemo::onStart() {
 
     Item()
   };
+  sceneItems.assign(items, items + sizeof(items) / sizeof(items[0]) - 1);
   timeline.addScript(items);}
 
   // as the PSP release: the demo ends when the music has faded out

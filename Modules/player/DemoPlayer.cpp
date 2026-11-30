@@ -1,5 +1,7 @@
 #include "DemoPlayer.h"
 
+#include <algorithm>
+
 #include "Timeline.h"
 #include "ScenePlayer.h"
 #include "platform.h"
@@ -59,6 +61,8 @@ BaseDemoPlayer::Scene const& BaseDemoPlayer::load(Scene& scene, std::string cons
   scene.znear = 1.0f;
   scene.zfar = 50.0f;
   ++mScenesLoaded;
+  if(std::find(mLoadedScenes.begin(), mLoadedScenes.end(), &scene) == mLoadedScenes.end())
+    mLoadedScenes.push_back(&scene);
   if(onSceneLoaded)
     onSceneLoaded(onSceneLoadedContext, mScenesLoaded);
   return scene;
@@ -81,6 +85,18 @@ void BaseDemoPlayer::unloadTextures(Scene& scene)
 void BaseDemoPlayer::restart(Scene const& scene)
 {
   scene.startTime = -1.0f;
+}
+
+void BaseDemoPlayer::restartAllScenes()
+{
+  for(size_t q = 0; q < mLoadedScenes.size(); ++q)
+    restart(*mLoadedScenes[q]);
+}
+
+void BaseDemoPlayer::startClock(Scene const& scene)
+{
+  if(scene.startTime <= 0.0f)
+    scene.startTime = time();
 }
 
 void BaseDemoPlayer::processJobQueue()
@@ -144,11 +160,13 @@ void BaseDemoPlayer::draw(Scene const& scene, OnDrawT onDraw, float timeScale)
   if(!scene.renderable.get())
     return;
 
-  if(mPhase == UpdatePhase)
+  if(mPhase == ClockPhase)
   {
-    if(scene.startTime <= 0.0f)
-      scene.startTime = time();
-
+    startClock(scene);
+  }
+  else if(mPhase == UpdatePhase)
+  {
+    startClock(scene);
     mutalisk::update(*scene.renderable, (time() - scene.startTime) * timeScale);
     mutalisk::process(*scene.renderable);
     renderContext.znear = scene.znear;

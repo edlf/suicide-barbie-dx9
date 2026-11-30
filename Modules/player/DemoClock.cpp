@@ -13,7 +13,7 @@ namespace
 }
 
 DemoClock::DemoClock(MusicPlayer& music)
-: mMusic(music), mTime(0.0), mSpeed(1.0), mTimeAfterLastAdvance(-1.0), mPaused(false), mMusicHalted(true)
+: mMusic(music), mTime(0.0), mSpeed(1.0), mTimeAfterLastAdvance(-1.0), mPaused(false), mJumped(false), mMusicHalted(true)
 {
 }
 
@@ -22,6 +22,7 @@ DemoClock::DemoClock(MusicPlayer& music)
 void DemoClock::advance(float elapsedSeconds)
 {
   bool const userSeeked = mTime != mTimeAfterLastAdvance;
+  mJumped = userSeeked;
   bool const normalSpeed = fabs(mSpeed - 1.0) < SpeedStep / 2;
 
   if (mPaused || !normalSpeed) {

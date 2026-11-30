@@ -1,4 +1,5 @@
 #include "xboxScenePlayer.h"
+#include "xboxScreenArea.h"
 
 #include <algorithm>
 #include <ctype.h>
@@ -529,7 +530,13 @@ namespace {
   void setProjection(RenderContext& rc, float fovy, float aspect)
   {
     if(gSettings.overrideCameraMethod == 1)
+    {
       D3DXMatrixPerspectiveFovLH(&rc.projMatrix, fovy * (D3DX_PI/180.0f), aspect, 0.5f, 40000.0f);
+      // enlarged in fill mode, the part outside the screen cut off
+      ScreenArea const& area = screenArea();
+      rc.projMatrix._11 *= area.cropX;
+      rc.projMatrix._22 *= area.cropY;
+    }
   }
 
   D3DXMATRIX invertAsOrthogonal(D3DXMATRIX const& matrix)

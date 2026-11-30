@@ -22,7 +22,7 @@ Any key skips the intro. Unlike on PSP it plays after loading has finished, not 
 
 #### Original Xbox build (in progress)
 `Xbox\ScenePlayer_Xbox.vcxproj` builds for the original Xbox with [RXDK](https://github.com/Team-Resurgent/RXDK) (the XDK on Visual Studio 2022). The intro and the whole demo play with the music and the bloom, in 64 MB, drawn with the fixed function pipeline as on PSP.
-* Controller: any button skips the intro; in the demo A pauses, left and right scrub (a hundredth of a second with the left trigger held), up and down change the speed, Y restarts, X shows the demo time, the free memory and the music's position, Back and Start together return to the dashboard
+* Controller: any button skips the intro; in the demo A pauses, left and right scrub (a hundredth of a second with the left trigger held), up and down change the speed, B restarts, X fills a 16:9 screen with the picture (cut at the top and bottom) or shows it whole again, Y shows or hides the demo time, the free memory, the music's position and the frame time (the last frame's, and the average and worst of the last second), Back and Start together return to the dashboard
 * Requires RXDK installed, with `RXDK_LIBS` pointing to its `xbox` folder
 * `msbuild Xbox\ScenePlayer_Xbox.vcxproj -p:Configuration=Release -p:Platform=Win32` writes `build\xbox\Release\ScenePlayer.iso`, which runs in xemu as a DVD
 * The project uses the XDK's own headers and 2003 C and C++ libraries with the v143 compiler; `Xbox\XboxRuntime.cpp` supplies the runtime pieces the modern compiler expects from them
@@ -30,6 +30,7 @@ Any key skips the intro. Unlike on PSP it plays after loading has finished, not 
 * The textures of each scene folder are packed by `Xbox\BuildTextureBundles.ps1` into `textures.xpr` (DXT1, or DXT5 with transparency) with the Bundler of the XDK, as part of the build; the demo loads and unloads them at the load points of the PSP release (`TestDemo.cpp`), and the scenes' meshes and animation stay loaded
 * The music plays from `BarbieData\music\suicidebarbie.wma` (WMA 2 at 160 kbit/s, decoded by the XDK on a thread of its own, `Modules\player\xboxMusicPlayer.cpp`), which is committed; `Xbox\EncodeMusic.ps1` makes it again from the WAV file with ffmpeg
 * The bloom reads the back buffer as a texture and replaces the passes of `ScreenEffects.fx` with texture stages (`Modules\player\xboxScreenEffects.cpp`)
+* The picture follows the dashboard's video settings (`Modules\player\xboxScreenArea.h`): the picture keeps the PSP's 480 x 272 shape, with thin black bars at the sides on a 16:9 TV and wide ones above and below on a 4:3 TV. The output is progressive when the dashboard allows 480p, and 1280 x 720 when it allows 720p on an HDTV cable; at 720p the screen buffers take about 7 MB more, which leaves at least 6.5 MB free in 64 MB (xemu)
 
 
 #### Exporting the assets

@@ -8,7 +8,7 @@
 
 namespace debug_text
 {
-  // draws between BeginScene() and EndScene(); wraps at the right edge of a 640 wide screen
+  // draws between BeginScene() and EndScene(); wraps near the right edge of the viewport
   void draw(IDirect3DDevice8& device, char const* text, float left, float top, float scale, D3DCOLOR color);
 }
 

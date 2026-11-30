@@ -1,4 +1,5 @@
 #include "xboxScreenEffects.h"
+#include "xboxScreenArea.h"
 
 #include <stdexcept>
 #include <xgraphics.h>
@@ -12,6 +13,8 @@ namespace
   unsigned const BloomSize = 128;
   unsigned const MaxBlurQuality = 4;
   unsigned const MaxStages = 4;
+  // the viewport of the bloom buffers, set with each of them, as the viewport of the picture is smaller on a 4:3 TV
+  ScreenArea const bloomArea = { 0, 0, BloomSize, BloomSize };
 
   D3DCOLOR grey(unsigned level)
   {
@@ -80,15 +83,10 @@ void ScreenEffects::setFlatStates()
   mDevice->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
 }
 
-// color * sourceFactor + frame * targetBlend over the whole screen, as dx9ScreenEffects.cpp does with
+// color * sourceFactor + frame * targetBlend over the picture, as dx9ScreenEffects.cpp does with
 // the blend factor of Direct3D 9: the Xbox has the constant blend color
 void ScreenEffects::blendColor(D3DCOLOR color, D3DCOLOR sourceFactor, D3DBLEND targetBlend)
 {
-  com_ptr<IDirect3DSurface8> backBuffer;
-  mDevice->GetRenderTarget(&backBuffer);
-  D3DSURFACE_DESC description;
-  backBuffer->GetDesc(&description);
-
   setFlatStates();
   mDevice->SetTexture(0, NULL);
   mDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
@@ -102,27 +100,35 @@ void ScreenEffects::blendColor(D3DCOLOR color, D3DCOLOR sourceFactor, D3DBLEND t
   mDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
   mDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
 
-  float const width = static_cast<float>(description.Width);
-  float const height = static_cast<float>(description.Height);
+  ScreenArea const& area = screenArea();
+  float const left = static_cast<float>(area.left), top = static_cast<float>(area.top);
+  float const right = left + area.width, bottom = top + area.height;
   FlatVertex const corners[4] = {
-    { 0.0f,  0.0f,   0.0f, 1.0f, color },
-    { width, 0.0f,   0.0f, 1.0f, color },
-    { 0.0f,  height, 0.0f, 1.0f, color },
-    { width, height, 0.0f, 1.0f, color },
+    { left,  top,    0.0f, 1.0f, color },
+    { right, top,    0.0f, 1.0f, color },
+    { left,  bottom, 0.0f, 1.0f, color },
+    { right, bottom, 0.0f, 1.0f, color },
   };
   mDevice->SetVertexShader(FlatVertexFormat);
   mDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, corners, sizeof(FlatVertex));
   mDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
 }
 
-void ScreenEffects::drawQuad(float width, float height, float textureWidth, float textureHeight, Tap const* taps, unsigned tapCount)
+ScreenEffects::Rect ScreenEffects::square(unsigned size)
+{
+  Rect const rect = { 0.0f, 0.0f, static_cast<float>(size), static_cast<float>(size) };
+  return rect;
+}
+
+void ScreenEffects::drawQuad(Rect const& target, Rect const& source, Tap const* taps, unsigned tapCount)
 {
   // the half pixel offset maps texels to pixels, as in Direct3D 9
-  float const left = -0.5f, top = -0.5f;
-  float const xs[4] = { left, left + width, left, left + width };
-  float const ys[4] = { top, top, top + height, top + height };
-  float const us[4] = { 0.0f, textureWidth, 0.0f, textureWidth };
-  float const vs[4] = { 0.0f, 0.0f, textureHeight, textureHeight };
+  float const left = target.left - 0.5f, top = target.top - 0.5f;
+  float const xs[4] = { left, left + target.width, left, left + target.width };
+  float const ys[4] = { top, top, top + target.height, top + target.height };
+  float const sourceRight = source.left + source.width, sourceBottom = source.top + source.height;
+  float const us[4] = { source.left, sourceRight, source.left, sourceRight };
+  float const vs[4] = { source.top, source.top, sourceBottom, sourceBottom };
 
   TexturedVertex corners[4];
   ZeroMemory(corners, sizeof(corners));
@@ -152,8 +158,10 @@ void ScreenEffects::bloom(BaseDemoPlayer::PostProcessSettings const& settings)
   mDevice->GetDepthStencilSurface(&depthBuffer);
   D3DSURFACE_DESC description;
   backBuffer->GetDesc(&description);
-  float const frameWidth = static_cast<float>(description.Width);
-  float const frameHeight = static_cast<float>(description.Height);
+  // only the picture, without the bars of a 4:3 TV
+  ScreenArea const& area = screenArea();
+  Rect const picture = { static_cast<float>(area.left), static_cast<float>(area.top),
+    static_cast<float>(area.width), static_cast<float>(area.height) };
 
   // the back buffer, read as a linear texture
   XGSetTextureHeader(description.Width, description.Height, 1, 0, D3DFMT_LIN_X8R8G8B8, 0, &mFrame, 0, description.Width * 4);
@@ -175,6 +183,7 @@ void ScreenEffects::bloom(BaseDemoPlayer::PostProcessSettings const& settings)
   // bright areas: saturate(frame - threshold)
   Tap const centre = { 0.0f, 0.0f };
   mDevice->SetRenderTarget(surfaceOf(mBright), NULL);
+  setViewport(*mDevice, bloomArea);
   mDevice->SetTexture(0, &mFrame);
   mDevice->SetRenderState(D3DRS_TEXTUREFACTOR, grey(settings.threshold));
   mDevice->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SUBTRACT);
@@ -184,7 +193,7 @@ void ScreenEffects::bloom(BaseDemoPlayer::PostProcessSettings const& settings)
   mDevice->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TFACTOR);
   mDevice->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
   mDevice->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-  drawQuad(static_cast<float>(BloomSize), static_cast<float>(BloomSize), frameWidth, frameHeight, &centre, 1);
+  drawQuad(square(BloomSize), picture, &centre, 1);
   mDevice->SetTexture(0, NULL);
 
   // the blur of dx9ScreenEffects.cpp: the step in texels of the 128 x 128 buffers
@@ -200,6 +209,7 @@ void ScreenEffects::bloom(BaseDemoPlayer::PostProcessSettings const& settings)
 
   // added to the frame: bright * source weight + frame * target weight
   mDevice->SetRenderTarget(backBuffer, depthBuffer);
+  setViewport(*mDevice, area);
   mDevice->SetTexture(0, mBright);
   mDevice->SetRenderState(D3DRS_TEXTUREFACTOR, grey(settings.srcModifier));
   mDevice->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
@@ -213,7 +223,7 @@ void ScreenEffects::bloom(BaseDemoPlayer::PostProcessSettings const& settings)
   mDevice->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
   mDevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_CONSTANTCOLOR);
   mDevice->SetRenderState(D3DRS_BLENDCOLOR, grey(settings.dstModifier));
-  drawQuad(frameWidth, frameHeight, static_cast<float>(BloomSize), static_cast<float>(BloomSize), &centre, 1);
+  drawQuad(picture, square(BloomSize), &centre, 1);
 
   mDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
   for(unsigned stage = 0; stage < MaxStages; ++stage)
@@ -240,6 +250,7 @@ void ScreenEffects::blurPass(IDirect3DTexture8* source, IDirect3DTexture8* targe
   unsigned const weight = static_cast<unsigned>(255.0f / tapCount + 0.5f);
 
   mDevice->SetRenderTarget(surfaceOf(target), NULL);
+  setViewport(*mDevice, bloomArea);
   mDevice->SetRenderState(D3DRS_TEXTUREFACTOR, grey(weight));
   for(unsigned first = 0; first < tapCount; first += MaxStages)
   {
@@ -273,8 +284,7 @@ void ScreenEffects::blurPass(IDirect3DTexture8* source, IDirect3DTexture8* targe
     mDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, first > 0);
     mDevice->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
     mDevice->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
-    drawQuad(static_cast<float>(BloomSize), static_cast<float>(BloomSize),
-      static_cast<float>(BloomSize), static_cast<float>(BloomSize), &taps[first], count);
+    drawQuad(square(BloomSize), square(BloomSize), &taps[first], count);
   }
   mDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
   for(unsigned stage = 0; stage < MaxStages; ++stage)

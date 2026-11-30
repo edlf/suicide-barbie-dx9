@@ -1,4 +1,5 @@
 #include "Intro.h"
+#include <Modules/player/xboxScreenArea.h>
 
 #include <stdexcept>
 
@@ -128,18 +129,22 @@ void Intro::beginRender()
 void Intro::selectBuffer(int buffer)
 {
   mDevice->SetRenderTarget(surfaceOf(mBuffers[buffer]), NULL);
+  mutalisk::ScreenArea const screen = { 0, 0, ScreenWidth, ScreenHeight };
+  mutalisk::setViewport(*mDevice, screen);
 }
 
-// stretches the PSP screen over the back buffer
+// stretches the PSP screen over the picture, cut off at the screen's edges in fill mode
 void Intro::endRender(int buffer)
 {
   mDevice->SetRenderTarget(mBackBuffer, mDepthBuffer);
-  D3DSURFACE_DESC description;
-  mBackBuffer->GetDesc(&description);
+  mutalisk::ScreenArea const& area = mutalisk::screenArea();
+  mutalisk::setViewport(*mDevice, area);
 
   mDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
   mDevice->SetTexture(0, mBuffers[buffer]);
-  drawRectangle(0.0f, 0.0f, static_cast<float>(description.Width), static_cast<float>(description.Height),
+  float left, top, width, height;
+  area.pictureRect(left, top, width, height);
+  drawRectangle(left, top, width, height,
     D3DCOLOR_XRGB(255, 255, 255), static_cast<float>(ScreenWidth), static_cast<float>(ScreenHeight));
   mDevice->SetTexture(0, NULL);
 

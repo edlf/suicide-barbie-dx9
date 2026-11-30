@@ -137,6 +137,7 @@
     <ClInclude Include="$(RepoRoot)Modules\mutalisk\xboxHelpers.h" />
     <ClInclude Include="$(RepoRoot)Modules\player\xboxPlatform.h" />
     <ClInclude Include="$(RepoRoot)Modules\player\xboxBillboardCloud.h" />
+    <ClInclude Include="$(RepoRoot)Modules\player\xboxScreenArea.h" />
     <ClInclude Include="$(RepoRoot)Modules\player\xboxScreenEffects.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

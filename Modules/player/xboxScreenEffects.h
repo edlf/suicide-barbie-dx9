@@ -26,12 +26,16 @@ public:
 
 private:
   struct Tap { float u, v; };
+  // in pixels of the target, or in texels of the source
+  struct Rect { float left, top, width, height; };
+  static Rect square(unsigned size);
 
   void blendColor(D3DCOLOR color, D3DCOLOR sourceFactor, D3DBLEND targetBlend);
   void setFlatStates();
   void blurPass(IDirect3DTexture8* source, IDirect3DTexture8* target, float stepU, float stepV, unsigned quality);
-  // a quad over the target, sampling each of the given stages' textures, offset by its tap, in texels
-  void drawQuad(float width, float height, float textureWidth, float textureHeight, Tap const* taps, unsigned tapCount);
+  // a quad over the target rectangle, sampling the source rectangle of each of the given stages' textures,
+  // offset by its tap, in texels
+  void drawQuad(Rect const& target, Rect const& source, Tap const* taps, unsigned tapCount);
 
   IDirect3DDevice8* mDevice;
   com_ptr<IDirect3DTexture8> mBright;

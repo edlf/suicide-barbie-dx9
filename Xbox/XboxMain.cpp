@@ -3,8 +3,9 @@
 //
 // Controls in the demo, the PC keys in brackets: A pause (space), left / right scrub one second
 // (left / right arrows), with the left trigger held a hundredth (alt), up / down speed (up / down arrows),
-// Y restart (R). Any button skips the intro. Back and Start together return to the dashboard.
-// X shows the demo time, as the PC shows it in its corner.
+// B restart (R). Any button skips the intro. Back and Start together return to the dashboard.
+// Y shows the demo time, as the PC shows it in its corner, with the free memory, the music and the frame time. On a 16:9 TV, X switches between the
+// whole picture with thin bars at the sides and the picture filling the screen, cut at the top and bottom.
 
 #include <xtl.h>
 #include <stdexcept>
@@ -13,6 +14,7 @@
 #include <Modules/effects/xboxPlatform.h>
 #include <Modules/player/DemoClock.h>
 #include <Modules/player/MusicPlayer.h>
+#include <Modules/player/xboxScreenArea.h>
 #include <Modules/player/xboxScreenEffects.h>
 #include "../Blinky.h"
 #include "../Intro.h"
@@ -156,6 +158,12 @@ namespace
   };
 
   //------------------------------------------------------------------------------------
+  // the whole back buffer
+  mutalisk::ScreenArea gFullScreen = mutalisk::ScreenArea::whole(640, 480);
+  // the dashboard's setting, or 720p
+  bool gWidescreen = false;
+
+  // 720p when the dashboard allows it and the console is on an HDTV cable, otherwise 640 x 480
   IDirect3DDevice8* createDevice()
   {
     IDirect3D8* d3d = Direct3DCreate8(D3D_SDK_VERSION);
@@ -163,8 +171,10 @@ namespace
       return 0;
     D3DPRESENT_PARAMETERS parameters;
     ZeroMemory(&parameters, sizeof(parameters));
-    parameters.BackBufferWidth = 640;
-    parameters.BackBufferHeight = 480;
+    DWORD const videoFlags = XGetVideoFlags();
+    bool const hd = (videoFlags & XC_VIDEO_FLAGS_HDTV_720p) && XGetAVPack() == XC_AV_PACK_HDTV;
+    parameters.BackBufferWidth = hd ? 1280 : 640;
+    parameters.BackBufferHeight = hd ? 720 : 480;
     parameters.BackBufferFormat = D3DFMT_LIN_X8R8G8B8;
     parameters.BackBufferCount = 1;
     parameters.EnableAutoDepthStencil = TRUE;
@@ -172,6 +182,16 @@ namespace
     parameters.AutoDepthStencilFormat = D3DFMT_D24S8;
     parameters.SwapEffect = D3DSWAPEFFECT_DISCARD;
     parameters.FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_ONE;
+    // the dashboard's video settings: the picture fills a widescreen TV, and is letterboxed on a 4:3 one;
+    // 720p is always widescreen and progressive
+    bool const widescreen = hd || (videoFlags & XC_VIDEO_FLAGS_WIDESCREEN) != 0;
+    if(widescreen)
+      parameters.Flags |= D3DPRESENTFLAG_WIDESCREEN;
+    if(hd || (videoFlags & XC_VIDEO_FLAGS_HDTV_480p))
+      parameters.Flags |= D3DPRESENTFLAG_PROGRESSIVE;
+    gWidescreen = widescreen;
+    gFullScreen = mutalisk::ScreenArea::whole(parameters.BackBufferWidth, parameters.BackBufferHeight);
+    mutalisk::screenArea() = mutalisk::ScreenArea::fit(parameters.BackBufferWidth, parameters.BackBufferHeight, widescreen);
     IDirect3DDevice8* device = 0;
     if(FAILED(d3d->CreateDevice(0, D3DDEVTYPE_HAL, NULL, D3DCREATE_HARDWARE_VERTEXPROCESSING, &parameters, &device)))
       return 0;
@@ -205,6 +225,37 @@ namespace
     }
   }
 
+  // the time between frames, for the overlay: the last frame's, and the average and worst of the last second
+  class FrameTimes
+  {
+  public:
+    FrameTimes() : mLast(0.0f), mAverage(0.0f), mWorst(0.0f), mSum(0.0f), mMax(0.0f), mCount(0) {}
+
+    void add(float seconds)
+    {
+      mLast = seconds;
+      mSum += seconds;
+      mMax = (seconds > mMax) ? seconds : mMax;
+      ++mCount;
+      if(mSum >= 1.0f)
+      {
+        mAverage = mSum / mCount;
+        mWorst = mMax;
+        mSum = mMax = 0.0f;
+        mCount = 0;
+      }
+    }
+
+    float last() const { return mLast; }
+    float average() const { return mAverage; }
+    float worst() const { return mWorst; }
+
+  private:
+    float mLast, mAverage, mWorst;
+    float mSum, mMax;
+    unsigned mCount;
+  };
+
   void renderScreenEffects(mutalisk::ScreenEffects& effects, TestDemo const& demo, float demoTime)
   {
     D3DCOLOR color;
@@ -232,8 +283,8 @@ void __cdecl main()
     for(;;)
       Sleep(1000);
   }
-  // blue while loading, as before
-  showColor(*device, D3DCOLOR_XRGB(0, 0, 96));
+  // black while loading
+  showColor(*device, D3DCOLOR_XRGB(0, 0, 0));
   mutalisk::effects::gContext.device = device;
 
   Intro intro;
@@ -275,10 +326,15 @@ void __cdecl main()
   }
   mutalisk::DemoClock clock(music);
 
+  mutalisk::ScreenArea const fullScreen = gFullScreen;
+  // the overlay keeps its size on screen at 720p
+  float const textScale = fullScreen.height / 480.0f;
   Gamepads pads;
   pads.start();
   Repeat scrubBack, scrubForward;
   bool showTime = false;
+  bool fill = false;
+  FrameTimes frameTimes;
   LARGE_INTEGER frequency, last, now;
   QueryPerformanceFrequency(&frequency);
   QueryPerformanceCounter(&last);
@@ -288,6 +344,7 @@ void __cdecl main()
     QueryPerformanceCounter(&now);
     float seconds = static_cast<float>(now.QuadPart - last.QuadPart) / frequency.QuadPart;
     last = now;
+    frameTimes.add(seconds);
     if(seconds > MaxFrameSeconds)
       seconds = MaxFrameSeconds;
 
@@ -296,7 +353,10 @@ void __cdecl main()
     if((held & (Back | Start)) == (Back | Start))
       XLaunchNewImage(NULL, NULL);
 
+    // the whole back buffer, so that the bars of a 4:3 TV stay black, then only the picture
+    mutalisk::setViewport(*device, fullScreen);
     device->Clear(0, NULL, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
+    mutalisk::setViewport(*device, mutalisk::screenArea());
     device->BeginScene();
     if(!intro.isFinished())
     {
@@ -311,8 +371,14 @@ void __cdecl main()
       if(pressed & A) clock.togglePause();
       if(pressed & Up) clock.faster();
       if(pressed & Down) clock.slower();
-      if(pressed & Y) clock.restart();
-      if(pressed & X) showTime = !showTime;
+      if(pressed & B) clock.restart();
+      if((pressed & X) && gWidescreen)
+      {
+        fill = !fill;
+        mutalisk::screenArea() = fill ? mutalisk::ScreenArea::fill(fullScreen.width, fullScreen.height)
+          : mutalisk::ScreenArea::fit(fullScreen.width, fullScreen.height, true);
+      }
+      if(pressed & Y) showTime = !showTime;
       for(int q = scrubBack.update((held & Left) != 0, (pressed & Left) != 0, seconds); q > 0; --q)
         clock.back(step);
       for(int q = scrubForward.update((held & Right) != 0, (pressed & Right) != 0, seconds); q > 0; --q)
@@ -324,14 +390,18 @@ void __cdecl main()
       renderScreenEffects(screenEffects, *demo, static_cast<float>(clock.time()));
       if(showTime)
       {
+        mutalisk::setViewport(*device, fullScreen);
         MEMORYSTATUS memory;
         GlobalMemoryStatus(&memory);
+        float const average = frameTimes.average();
         char text[256];
-        _snprintf(text, sizeof(text), "demoTime: %0.2f @ %0.2f  free: %0.1f MB\nmusic: %s %0.2f", clock.time(), clock.speed(),
-          memory.dwAvailPhys / (1024.0 * 1024.0), music.isPlaying() ? "playing" : "stopped", music.position());
-        debug_text::draw(*device, text, 24.0f, 24.0f, 2.0f, D3DCOLOR_XRGB(255, 255, 0));
+        _snprintf(text, sizeof(text), "demoTime: %0.2f @ %0.2f  free: %0.1f MB\nmusic: %s %0.2f\n"
+          "frame: %0.1f ms  avg %0.1f (%0.0f fps)  max %0.1f", clock.time(), clock.speed(),
+          memory.dwAvailPhys / (1024.0 * 1024.0), music.isPlaying() ? "playing" : "stopped", music.position(),
+          frameTimes.last() * 1000.0f, average * 1000.0f, average > 0.0f ? 1.0f / average : 0.0f, frameTimes.worst() * 1000.0f);
+        debug_text::draw(*device, text, 24.0f * textScale, 24.0f * textScale, 2.0f * textScale, D3DCOLOR_XRGB(255, 255, 0));
         if(!musicError.empty())
-          debug_text::draw(*device, musicError.c_str(), 24.0f, 64.0f, 2.0f, D3DCOLOR_XRGB(255, 80, 80));
+          debug_text::draw(*device, musicError.c_str(), 24.0f * textScale, 84.0f * textScale, 2.0f * textScale, D3DCOLOR_XRGB(255, 80, 80));
       }
     }
     device->EndScene();

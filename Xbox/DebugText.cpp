@@ -93,7 +93,9 @@ void draw(IDirect3DDevice8& device, char const* text, float left, float top, flo
 {
   float const advance = 6.0f * scale;
   float const lineHeight = 9.0f * scale;
-  float const right = 640.0f - 24.0f;
+  D3DVIEWPORT8 viewport;
+  device.GetViewport(&viewport);
+  float const right = static_cast<float>(viewport.X + viewport.Width) - 24.0f;
 
   std::vector<Vertex> vertices;
   float x = left, y = top;

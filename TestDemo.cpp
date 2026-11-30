@@ -183,6 +183,13 @@ void TestDemo::onStart() {
   };
   timeline.addScript(items);}
 
+  // as the PSP release: the demo ends when the music has faded out
+  {Item items[] = {
+    Item(557,  ms(0),     S_FUNC(quitDemo),  Item::Once),
+    Item()
+  };
+  timeline.addScript(items);}
+
   bool doShowText = true;
   bool doShowGun = true;
   bool doShowExplode = true;
@@ -816,6 +823,7 @@ void TestDemo::loadEnd()
 }
 
 void TestDemo::quitDemo() {
+  ended = true;
 }
 
 std::wstring TestDemo::getSceneName() {

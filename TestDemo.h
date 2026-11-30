@@ -60,13 +60,16 @@ class TestDemo : public mutalisk::BaseDemoPlayer
   Scenes              scn;
   TimelineT           timeline;
   float               timeOffset;
+  bool                ended;
 
   unsigned            phone2MirrorActorId;
   unsigned            phone2ReflectorActorId;
 
 public:
-  TestDemo() : timeOffset(0) {}
+  TestDemo() : timeOffset(0), ended(false) {}
   void updateFrame(float t);
+  // the timeline reached the end of the demo
+  bool hasEnded() const { return ended; }
   void renderFrame();
   void drawMirrorFrame(Scene const& scene, unsigned mirrorActorId, unsigned reflectedActorId);
   std::wstring getSceneName();

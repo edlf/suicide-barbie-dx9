@@ -317,10 +317,15 @@ namespace {
     toNative(dst.aux0, src.aux0);
   }
 
+  // The near plane is the scene's, as on the PSP: close-ups like the reload scene set it to 0.1. What is nearer is
+  // still drawn (see mainVS in MutaliskUberShader.fx). The far plane stays far away: the PSP shows the backgrounds
+  // beyond the scenes' zfar.
+  float const FarPlane = 40000.0f;
+
   void setProjection(RenderContext& rc, float fovy, float aspect)
   {
     if(gSettings.overrideCameraMethod == 1)
-      D3DXMatrixPerspectiveFovLH(&rc.projMatrix, fovy * (D3DX_PI/180.0f), aspect, 0.5f, 40000.0f);
+      D3DXMatrixPerspectiveFovLH(&rc.projMatrix, fovy * (D3DX_PI/180.0f), aspect, rc.znear, FarPlane);
   }
 
   D3DXMATRIX invertAsOrthogonal(D3DXMATRIX const& matrix)

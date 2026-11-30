@@ -451,17 +451,21 @@ void loadMusic()
   }
 }
 
-// While the music plays at normal speed it is the clock of the demo, so both stay in step.
+// While the music plays at normal speed it is the clock of the demo, so both stay in step. The music restarts where
+// the demo is after a pause, a speed change or a seek; once it has played to its end, the time goes on without it.
 void advanceDemoClock( float elapsedTime )
 {
   static double timeAfterLastFrame = -1.0;
+  static bool musicHalted = true;
   bool const userSeeked = g_scenePlayerTime != timeAfterLastFrame;
   bool const normalSpeed = fabs(g_scenePlayerTimeModifier - 1.0) < g_scenePlayerTimeModifierStep / 2;
 
   if (g_scenePlayerTimePause || !normalSpeed) {
     gMusic.stop();
-  } else if (userSeeked || !gMusic.isPlaying()) {
+    musicHalted = true;
+  } else if (userSeeked || musicHalted) {
     gMusic.play(g_scenePlayerTime);
+    musicHalted = false;
   }
 
   if (gMusic.isPlaying()) {
@@ -481,6 +485,8 @@ void CALLBACK OnFrameMove( IDirect3DDevice9* pd3dDevice, double fTime, float fEl
   }
   advanceDemoClock(fElapsedTime);
   gDemo->updateFrame((float) g_scenePlayerTime);
+  if (gDemo->hasEnded())
+    PostMessage(DXUTGetHWND(), WM_CLOSE, 0, 0);
 }
 
 void renderScreenEffects()

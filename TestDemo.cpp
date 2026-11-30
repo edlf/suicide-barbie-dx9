@@ -1,5 +1,8 @@
 #include <cmath>
 #include "TestDemo.h"
+#include "DemoParts.h"
+
+#include <string.h>
 
 #include <Modules/player/Particles.h>
 
@@ -1038,5 +1041,6 @@ void TestDemo::quitDemo() {
 }
 
 std::wstring TestDemo::getSceneName() {
-  return std::wstring(L"TestDemo: TODO");
+  char const* const name = demo_parts::parts()[demo_parts::partAt(time())].name;
+  return std::wstring(name, name + strlen(name));
 }

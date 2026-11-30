@@ -4,6 +4,8 @@
 The demo runs from start to end, with the intro, music and effects ported from the PSP release.
 Any key skips the intro. Unlike on PSP it plays after loading has finished, not during it.
 
+On PC the space bar pauses, left and right scrub (a hundredth of a second with Alt held), up and down change the speed, page up and page down go to the previous and next scene, R restarts, Tab hides the text and the buttons, F1 shows the help and Escape quits. The buttons at the top right do the same, and their list jumps to a scene; the text shows the demo time, the speed and the scene playing. The scenes, and where they start, are in `DemoParts.h`, which the Xbox menu uses too.
+
 
 #### Requirements
 * Visual Studio 2022 (v143 toolset) with a Windows 10 or 11 SDK

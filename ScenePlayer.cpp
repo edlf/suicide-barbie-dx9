@@ -35,6 +35,7 @@
 #include "guicon.h"
 
 #include "TestDemo.h"
+#include "DemoParts.h"
 #include "Blinky.h"
 #include "Intro.h"
 #include <Modules/player/MusicPlayer.h>
@@ -84,6 +85,7 @@ D3DXMATRIXA16           g_mCenterWorld;
 // GUI
 bool         g_bEnablePreshader;
 bool         g_bShowHelp = false;
+bool         g_bShowOverlay = true;   // the text and the buttons, Tab hides them
 
 // Demo
 std::auto_ptr<TestDemo> gDemo;
@@ -99,7 +101,10 @@ mutalisk::DemoClock gClock(gMusic);
 enum {
   IDC_TOGGLEFULLSCREEN,
   IDC_TOGGLEREF,
-  IDC_CHANGEDEVICE
+  IDC_CHANGEDEVICE,
+  IDC_PAUSE,
+  IDC_RESTART,
+  IDC_JUMPTO
 };
 
 //--------------------------------------------------------------------------------------
@@ -122,6 +127,8 @@ HRESULT LoadMesh( IDirect3DDevice9* pd3dDevice, WCHAR* strFileName, ID3DXMesh** 
 void    RenderText( double fTime );
 void    renderScreenEffects();
 void    loadMusic();
+void    jumpToPart(unsigned part);
+void    updateHUD();
 
 
 //--------------------------------------------------------------------------------------
@@ -198,6 +205,45 @@ void InitApp()
   g_HUD.AddButton(IDC_TOGGLEFULLSCREEN, L"Toggle full screen", 35, iY, 125, 22);
   g_HUD.AddButton(IDC_CHANGEDEVICE, L"Change device (F2)", 35, iY += 24, 125, 22, VK_F2);
   g_HUD.AddButton(IDC_TOGGLEREF, L"Toggle SW rendering (F3)", 35, iY += 24, 125, 22);
+
+  // the demo
+  g_HUD.AddButton(IDC_PAUSE, L"Pause (Space)", 35, iY += 34, 125, 22);
+  g_HUD.AddButton(IDC_RESTART, L"Restart (R)", 35, iY += 24, 125, 22);
+  g_HUD.AddStatic(-1, L"Jump to scene (PgUp / PgDn)", 0, iY += 28, 160, 18);
+  CDXUTComboBox* jumpTo = NULL;
+  g_HUD.AddComboBox(IDC_JUMPTO, 35, iY += 20, 125, 22, 0, false, &jumpTo);
+  if(jumpTo) {
+    jumpTo->SetDropHeight(15 * 16);
+    for(unsigned part = 0; part < demo_parts::Count; ++part) {
+      char const* const name = demo_parts::parts()[part].name;
+      std::wstring const text(name, name + strlen(name));
+      jumpTo->AddItem(text.c_str(), (void*)(size_t)part);
+    }
+  }
+}
+
+// plays from the start of the part
+void jumpToPart(unsigned part)
+{
+  if(part >= demo_parts::Count)
+    return;
+  gClock.setTime(demo_parts::parts()[part].time);
+  if(gClock.isPaused())
+    gClock.togglePause();
+}
+
+// the buttons show the state of the demo
+void updateHUD()
+{
+  if(CDXUTButton* pause = g_HUD.GetButton(IDC_PAUSE))
+    pause->SetText(gClock.isPaused() ? L"Play (Space)" : L"Pause (Space)");
+  CDXUTComboBox* jumpTo = g_HUD.GetComboBox(IDC_JUMPTO);
+  // not while the list is open
+  if(jumpTo && !jumpTo->m_bHasFocus) {
+    unsigned const part = demo_parts::partAt(gClock.time());
+    if(jumpTo->GetSelectedData() != (void*)(size_t)part)
+      jumpTo->SetSelectedByData((void*)(size_t)part);
+  }
 }
 
 
@@ -427,7 +473,7 @@ HRESULT CALLBACK OnResetDevice(IDirect3DDevice9* pd3dDevice, const D3DSURFACE_DE
   V_RETURN(D3DXCreateSprite(pd3dDevice, &g_pSprite));
 
   g_HUD.SetLocation(pBackBufferSurfaceDesc->Width-170, 0);
-  g_HUD.SetSize(170, 170);
+  g_HUD.SetSize(170, 240);
 
   return S_OK;
 }
@@ -510,8 +556,11 @@ void CALLBACK OnFrameRender( IDirect3DDevice9* pd3dDevice, double fTime, float f
     renderScreenEffects();
 
     // GUI Stuff
-    g_HUD.OnRender( fElapsedTime );
-    RenderText( fTime );
+    if(g_bShowOverlay) {
+      updateHUD();
+      g_HUD.OnRender( fElapsedTime );
+      RenderText( fTime );
+    }
 
     V( pd3dDevice->EndScene() );
   }
@@ -533,36 +582,44 @@ void RenderText( double fTime )
   txtHelper.DrawTextLine( DXUTGetDeviceStats() );
 
   txtHelper.SetForegroundColor( D3DXCOLOR( 1.0f, 1.0f, 1.0f, 1.0f ) );
-  txtHelper.DrawFormattedTextLine( L"fTime: %0.2f", fTime);
-  txtHelper.DrawFormattedTextLine( L"demoTime: %0.2f @ %0.2f", gClock.time(), gClock.speed() );
+  double const time = gClock.time();
+  int const minutes = (int)(time / 60.0);
+  txtHelper.DrawFormattedTextLine( L"demo time: %d:%05.2f  speed: %0.2fx%s", minutes, time - minutes * 60.0,
+    gClock.speed(), gClock.isPaused() ? L"  (paused)" : L"" );
 
+  unsigned const part = demo_parts::partAt(time);
   std::wstring scene = L"None";
-
   if (gDemo.get() != NULL) {
     scene = gDemo->getSceneName();
   }
-
-  txtHelper.DrawFormattedTextLine( L"scene: %s", scene.c_str() );
+  txtHelper.DrawFormattedTextLine( L"scene: %s (%u of %u)", scene.c_str(), part + 1, demo_parts::Count );
+  txtHelper.DrawFormattedTextLine( L"music: %s", gMusic.isPlaying() ? L"playing" : L"stopped" );
 
   // Draw help
+  const D3DSURFACE_DESC* pd3dsdBackBuffer = DXUTGetBackBufferSurfaceDesc();
   if( g_bShowHelp )
   {
-    const D3DSURFACE_DESC* pd3dsdBackBuffer = DXUTGetBackBufferSurfaceDesc();
-    txtHelper.SetInsertionPos( 2, pd3dsdBackBuffer->Height-15*6 );
+    int const top = pd3dsdBackBuffer->Height - 15 * 7;
+    txtHelper.SetInsertionPos( 2, top );
     txtHelper.SetForegroundColor( D3DXCOLOR(1.0f, 0.75f, 0.0f, 1.0f ) );
     txtHelper.DrawTextLine( L"Controls:" );
 
-    txtHelper.SetInsertionPos( 20, pd3dsdBackBuffer->Height-15*5 );
+    txtHelper.SetInsertionPos( 20, top + 15 );
     txtHelper.DrawTextLine( L"Pause: Space bar\n"
-      L"Scrub: Left and right keys\n"
-      L"Speed: Up and down keys\n" );
+      L"Scrub: Left and right keys (Alt: a hundredth of a second)\n"
+      L"Speed: Up and down keys\n"
+      L"Previous and next scene: Page up and page down\n"
+      L"Restart: R\n" );
 
-    txtHelper.SetInsertionPos( 250, pd3dsdBackBuffer->Height-15*5 );
+    txtHelper.SetInsertionPos( 420, top + 15 );
     txtHelper.DrawTextLine( L"Hide help: F1\n"
+      L"Hide this text and the buttons: Tab\n"
+      L"Full screen: Alt + Enter\n"
       L"Quit: ESC\n" );
   }
   else
   {
+    txtHelper.SetInsertionPos( 2, pd3dsdBackBuffer->Height - 15 * 2 );
     txtHelper.SetForegroundColor( D3DXCOLOR( 1.0f, 1.0f, 1.0f, 1.0f ) );
     txtHelper.DrawTextLine( L"Press F1 for help" );
   }
@@ -639,6 +696,23 @@ void CALLBACK KeyboardProc( UINT nChar, bool bKeyDown, bool bAltDown, void* pUse
     case 'R':
       gClock.restart();
       break;
+    case VK_PRIOR: {
+      // the start of the part playing, or the previous part when just after its start
+      double const time = gClock.time();
+      unsigned part = demo_parts::partAt(time);
+      if(part > 0 && time - demo_parts::parts()[part].time < 1.0)
+        --part;
+      jumpToPart(part);
+      break;
+    }
+    case VK_NEXT:
+      jumpToPart(demo_parts::partAt(gClock.time()) + 1);
+      break;
+    case VK_TAB:
+      g_bShowOverlay = !g_bShowOverlay;
+      g_HUD.SetVisible(g_bShowOverlay);
+      CDXUTDialog::ClearFocus();
+      break;
     }
   }
 }
@@ -656,7 +730,26 @@ void CALLBACK OnGUIEvent( UINT nEvent, int nControlID, CDXUTControl* pControl, v
   case IDC_CHANGEDEVICE:
     g_SettingsDlg.SetActive( !g_SettingsDlg.IsActive() );
     break;
+  case IDC_PAUSE:
+    gClock.togglePause();
+    break;
+  case IDC_RESTART:
+    gClock.restart();
+    if(gClock.isPaused())
+      gClock.togglePause();
+    break;
+  case IDC_JUMPTO:
+    if(nEvent == EVENT_COMBOBOX_SELECTION_CHANGED) {
+      CDXUTComboBox* jumpTo = (CDXUTComboBox*) pControl;
+      unsigned const part = (unsigned)(size_t)jumpTo->GetSelectedData();
+      if(part != demo_parts::partAt(gClock.time()))
+        jumpToPart(part);
+    }
+    break;
   }
+  // the keys go to the demo again, not to the control clicked: space would press the button again, the arrows
+  // would change the scene in the list
+  CDXUTDialog::ClearFocus();
 }
 
 //--------------------------------------------------------------------------------------

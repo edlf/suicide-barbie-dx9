@@ -1,34 +1,13 @@
 #include "XboxMenu.h"
 #include "DebugText.h"
+#include "../DemoParts.h"
 
 #include <stdio.h>
 
 namespace
 {
-  // where the scenes start, from the timeline in TestDemo.cpp (seconds, then hundredths)
-  struct Scene
-  {
-    char const* name;
-    double time;
-  };
-  Scene const Scenes[] = {
-    { "Walk",          0.00 },
-    { "Logo",         23.05 },
-    { "Flower",       35.71 },
-    { "Spiral",       50.00 },
-    { "Phone",        61.46 },
-    { "Text",         92.18 },
-    { "Jealousy",    115.22 },
-    { "Beer",        122.90 },
-    { "Garlic",      137.75 },
-    { "Blender",     153.63 },
-    { "Reload",      184.34 },
-    { "M16",         196.94 },
-    { "Bullets",     207.38 },
-    { "Window",      241.94 },
-    { "Ending",      250.20 },
-  };
-  unsigned const SceneCount = sizeof(Scenes) / sizeof(Scenes[0]);
+  demo_parts::Part const* const Scenes = demo_parts::parts();
+  unsigned const SceneCount = demo_parts::Count;
 
   D3DCOLOR const Shade = D3DCOLOR_ARGB(200, 0, 0, 0);
   D3DCOLOR const Panel = D3DCOLOR_ARGB(235, 18, 22, 40);

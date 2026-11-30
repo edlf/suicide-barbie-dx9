@@ -665,11 +665,19 @@ namespace {
     toNative(dst.aux0, src.aux0);
   }
 
+  // The PSP never clips what is nearer than its near plane; the fixed function pipeline here always does, and has no
+  // vertex shader to clamp the depth in as on DX9. So the near plane stays at 0.5, which shows everything the scenes
+  // need, unless a scene sets a nearer one: close-ups like the reload scene, at 0.1, show what is right in front of
+  // the camera. The far plane stays far away: the PSP shows the backgrounds beyond the scenes' zfar.
+  float const DefaultNearPlane = 0.5f;
+  float const FarPlane = 40000.0f;
+
   void setProjection(RenderContext& rc, float fovy, float aspect)
   {
     if(gSettings.overrideCameraMethod == 1)
     {
-      D3DXMatrixPerspectiveFovLH(&rc.projMatrix, fovy * (D3DX_PI/180.0f), aspect, 0.5f, 40000.0f);
+      float const nearPlane = (rc.znear < DefaultNearPlane) ? rc.znear : DefaultNearPlane;
+      D3DXMatrixPerspectiveFovLH(&rc.projMatrix, fovy * (D3DX_PI/180.0f), aspect, nearPlane, FarPlane);
       // enlarged in fill mode, the part outside the screen cut off
       ScreenArea const& area = screenArea();
       rc.projMatrix._11 *= area.cropX;

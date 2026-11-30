@@ -187,6 +187,13 @@ void TestDemo::onStart() {
   };
   timeline.addScript(items);}
 
+  // as the PSP release: the demo ends when the music has faded out
+  {Item items[] = {
+    Item(557,  ms(0),     S_FUNC(quitDemo),  Item::Once),
+    Item()
+  };
+  timeline.addScript(items);}
+
   bool doShowText = true;
   bool doShowGun = true;
   bool doShowExplode = true;
@@ -322,9 +329,6 @@ __skipUntilWindow:
 
     Item(234,   ms(20),    S_FUNC(loadEndScenes),    Item::Once),
     Item(238,   ms(20),    S_FUNC(loadEnd),          Item::Once),
-
-    // the music ends at 551.6 seconds; the PSP release quits here
-    Item(557,   ms(00),    S_FUNC(quitDemo),         Item::Once),
 
     Item()
   };

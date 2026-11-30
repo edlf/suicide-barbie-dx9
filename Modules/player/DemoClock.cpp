@@ -13,10 +13,12 @@ namespace
 }
 
 DemoClock::DemoClock(MusicPlayer& music)
-: mMusic(music), mTime(0.0), mSpeed(1.0), mTimeAfterLastAdvance(-1.0), mPaused(false)
+: mMusic(music), mTime(0.0), mSpeed(1.0), mTimeAfterLastAdvance(-1.0), mPaused(false), mMusicHalted(true)
 {
 }
 
+// The music restarts where the demo is after a pause, a speed change or a seek; once it has played to its end,
+// the time goes on without it.
 void DemoClock::advance(float elapsedSeconds)
 {
   bool const userSeeked = mTime != mTimeAfterLastAdvance;
@@ -24,8 +26,10 @@ void DemoClock::advance(float elapsedSeconds)
 
   if (mPaused || !normalSpeed) {
     mMusic.stop();
-  } else if (userSeeked || !mMusic.isPlaying()) {
+    mMusicHalted = true;
+  } else if (userSeeked || mMusicHalted) {
     mMusic.play(mTime);
+    mMusicHalted = false;
   }
 
   if (mMusic.isPlaying()) {

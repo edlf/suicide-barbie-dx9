@@ -291,6 +291,10 @@ VS_OUTPUT mainVS( VS_INPUT i )
   VS_OUTPUT o;
 
   o.Pos = mul(float4(i.Pos, 1.0f), mWorldViewProjection);
+  // As the PSP, which never enables its clip planes: what is in front of the camera but nearer than the near plane is
+  // drawn at the depth of the near plane instead of being clipped. Direct3D 9 has no depth clamping to do this.
+  if(o.Pos.w > 0.0f)
+    o.Pos.z = max(o.Pos.z, 0.0f);
   float3 worldPos = mul(float4(i.Pos, 1.0f), mWorld).xyz;
   float3 worldNormal = normalize(mul(i.Normal, (float3x3)mWorld));
   float3 eyeToPos = mul(float4(worldPos, 1.0f), mView).xyz;

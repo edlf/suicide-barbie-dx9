@@ -457,6 +457,8 @@ void CALLBACK OnFrameMove( IDirect3DDevice9* pd3dDevice, double fTime, float fEl
   }
   gClock.advance(fElapsedTime);
   gDemo->updateFrame((float) gClock.time());
+  if (gDemo->isFinished())
+    PostMessage(DXUTGetHWND(), WM_CLOSE, 0, 0);
 }
 
 void renderScreenEffects()

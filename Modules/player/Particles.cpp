@@ -125,6 +125,12 @@ namespace
     return ball;
   }
 
+  // The balls are blended without writing depth, so they are drawn back to front: the face looks along +z
+  bool isBehind(Billboard const& ball, Billboard const& other)
+  {
+    return ball.center.z < other.center.z;
+  }
+
   // grows from nothing, overshoots and settles at full size
   float popScale(float age)
   {
@@ -279,6 +285,7 @@ void prepareBalls(RenderableSceneT& scene)
     std::vector<Billboard> balls;
     for(size_t triangle = 0; triangle < source.triangleCount(); ++triangle)
       balls.push_back(ballFromTriangle(source, triangle));
+    std::stable_sort(balls.begin(), balls.end(), isBehind);
     replaceByBillboards(mesh, balls);
   }
 }

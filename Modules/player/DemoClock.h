@@ -38,6 +38,8 @@ namespace mutalisk
     double mSpeed;
     double mTimeAfterLastAdvance;
     bool mPaused;
+    // stopped by the clock, to be started again; not when the music has played to its end
+    bool mMusicHalted;
   };
 
 } // namespace mutalisk

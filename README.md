@@ -39,6 +39,7 @@ Any key skips the intro. Unlike on PSP it plays after loading has finished, not 
 The exported DX9 data is committed, so this is only needed after changing a scene (`.fbx`, `.props` or textures) or the intro frames.
 * `Tools\ImportScene` is the exporter of the original repository ported to the FBX SDK 2020.3, for DX9 only; it exports every scene as the original did, apart from the details below
 * `Tools\CompressIntroAnim` packs the intro logo frames (`BarbieData\intro\logo`) into `loop128.bin` and `loop16.bin`
+* The FBX files of `bull1` and `bull2` (the two scenes of the gun firing) are the final versions, from which polygons the cameras do not show were removed for speed after the first PSP release candidate (RC1). From other angles the gaps show: half of the inside of the silencer, parts of the pistol and of the bullets. The demo uses the more complete RC1 meshes instead, kept in the `psp` folder of those scenes; `Tools\ConvertPspMesh` converts them to the DX9 format, and their `goDx9.bat` runs it (through `BarbieData\convertPspMeshes.bat`) after `ImportScene`
 * `BarbieData\exportTools.bat` finds the tools in `build\tools`; set `MUTALISK_TOOLS` to use them from another folder
 * `BarbieData\goDx9.bat` exports every scene and the intro, `BarbieData\buildSceneDx9.bat beer\beer1` a single folder, and each folder's `goDx9.bat` works on its own too
 * The exporter writes a log next to each scene (`<scene>.fbx.out`); the scripts stop with an error when a scene file is not produced

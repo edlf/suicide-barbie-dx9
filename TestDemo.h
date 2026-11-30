@@ -60,12 +60,15 @@ class TestDemo : public mutalisk::BaseDemoPlayer
   Scenes              scn;
   TimelineT           timeline;
   float               timeOffset;
+  bool                finished;
 
   unsigned            phone2MirrorActorId;
   unsigned            phone2ReflectorActorId;
 
 public:
-  TestDemo() : timeOffset(0) {}
+  TestDemo() : timeOffset(0), finished(false) {}
+  // past the end of the demo, as quitDemo() marks it on the Xbox
+  bool isFinished() const { return finished; }
   void updateFrame(float t);
   void renderFrame();
   void drawMirrorFrame(Scene const& scene, unsigned mirrorActorId, unsigned reflectedActorId);

@@ -323,6 +323,9 @@ __skipUntilWindow:
     Item(234,   ms(20),    S_FUNC(loadEndScenes),    Item::Once),
     Item(238,   ms(20),    S_FUNC(loadEnd),          Item::Once),
 
+    // the music ends at 551.6 seconds; the PSP release quits here
+    Item(557,   ms(00),    S_FUNC(quitDemo),         Item::Once),
+
     Item()
   };
   timeline.addScript(items);}
@@ -985,6 +988,7 @@ void TestDemo::loadEnd()
 #endif
 
 void TestDemo::quitDemo() {
+  finished = true;
 }
 
 std::wstring TestDemo::getSceneName() {

@@ -89,6 +89,7 @@
   <ItemGroup>
     <ClCompile Include="DebugText.cpp" />
     <ClCompile Include="XboxMain.cpp" />
+    <ClCompile Include="XboxMenu.cpp" />
     <ClCompile Include="XboxRuntime.cpp" />
     <ClCompile Include="$(RepoRoot)Blinky.cpp" />
     <ClCompile Include="$(RepoRoot)Intro.cpp" />
@@ -130,6 +131,8 @@
   <ItemGroup>
     <ClInclude Include="$(RepoRoot)Modules\mutalisk\xboxPlatform.h" />
     <ClInclude Include="$(RepoRoot)Modules\player\xboxScenePlayer.h" />
+    <ClInclude Include="DebugText.h" />
+    <ClInclude Include="XboxMenu.h" />
     <ClInclude Include="compat\stdint.h" />
     <ClInclude Include="compat\XboxCompat.h" />
     <ClInclude Include="$(RepoRoot)Modules\effects\xboxPlatform.h" />

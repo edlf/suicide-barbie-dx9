@@ -3,8 +3,10 @@
 //
 // A thread of its own owns the decoder and the stream: it seeks, decodes into a few packets and keeps them
 // queued. play() and stop() only leave it a request, and position() reads what it reports, so decoding never
-// holds up a frame. The position is the start plus the bytes played, and within the packet playing now,
-// the time since the last packet completed.
+// holds up a frame. The position is the start plus the time on the sound hardware's own 48 kHz sample clock
+// since the first packet was queued, never past the samples queued. The thread itself is no clock: it is late
+// whenever it decodes or reads the disc, and a position counted from what it noticed stood still for a packet
+// (0.19 seconds) about once a second and then jumped, which made the demo hitch.
 
 #include "MusicPlayer.h"
 
@@ -20,6 +22,8 @@ namespace
   // about 0.19 seconds of 44.1 kHz stereo each
   DWORD const PacketBytes = 32768;
   DWORD const LookaheadBytes = 64 * 1024;
+  // the rate of DirectSoundGetSampleTime()
+  double const HardwareSamplesPerSecond = 48000.0;
 
   enum Request { NoRequest, PlayRequest, StopRequest };
 
@@ -40,12 +44,11 @@ struct MusicPlayer::Stream
   : sound(0), stream(0), decoder(0), thread(0), wake(0), quit(false)
   , bytesPerSecond(0), blockAlign(0), durationSeconds(0.0)
   , request(NoRequest), requestedSeconds(0.0)
-  , playing(false), startSeconds(0.0), playedBytes(0)
+  , playing(false), startSeconds(0.0), queuedBytes(0)
+  , clockStarted(false), anchorSeconds(0.0), anchorSample(0), lastSample(0), lastSeconds(0.0)
   , active(false), ended(false), skipBytes(0)
   {
     InitializeCriticalSection(&lock);
-    QueryPerformanceFrequency(&frequency);
-    playedAt.QuadPart = 0;
     buffers.resize(PacketCount * PacketBytes);
     for(unsigned q = 0; q < PacketCount; ++q)
     {
@@ -123,8 +126,8 @@ struct MusicPlayer::Stream
     ended = false;
     active = true;
     Lock locked(lock);
-    playedBytes = 0;
-    QueryPerformanceCounter(&playedAt);
+    queuedBytes = 0;
+    clockStarted = false;
   }
 
   // fills one packet with decoded samples; false at the end of the track
@@ -163,13 +166,7 @@ struct MusicPlayer::Stream
         anyQueued = true;
         continue;
       }
-      if(queued[q])
-      {
-        queued[q] = false;
-        Lock locked(lock);
-        playedBytes += sizes[q];
-        QueryPerformanceCounter(&playedAt);
-      }
+      queued[q] = false;
       if(ended)
         continue;
 
@@ -189,6 +186,15 @@ struct MusicPlayer::Stream
       {
         queued[q] = true;
         anyQueued = true;
+        // the stream plays from its first packet on: the sample clock counts from here
+        Lock locked(lock);
+        queuedBytes += sizes[q];
+        if(!clockStarted)
+        {
+          clockStarted = true;
+          anchorSeconds = lastSeconds = startSeconds;
+          anchorSample = lastSample = DirectSoundGetSampleTime();
+        }
       }
     }
     if(ended && !anyQueued)
@@ -212,7 +218,6 @@ struct MusicPlayer::Stream
   HANDLE wake;
   volatile bool quit;
   CRITICAL_SECTION lock;
-  LARGE_INTEGER frequency;
 
   DWORD bytesPerSecond;
   DWORD blockAlign;
@@ -224,8 +229,13 @@ struct MusicPlayer::Stream
   // under the lock: what position() reads
   bool playing;
   double startSeconds;
-  DWORD playedBytes;
-  LARGE_INTEGER playedAt;
+  DWORD queuedBytes;
+  // the sample clock from the first packet on, the anchor moved when the clock restarts from 0
+  bool clockStarted;
+  double anchorSeconds;
+  DWORD anchorSample;
+  DWORD lastSample;
+  double lastSeconds;
 
   // the thread's own
   bool active;
@@ -305,8 +315,8 @@ void MusicPlayer::play(double fromSeconds)
     mStream->requestedSeconds = fromSeconds;
     mStream->playing = true;
     mStream->startSeconds = fromSeconds;
-    mStream->playedBytes = 0;
-    QueryPerformanceCounter(&mStream->playedAt);
+    mStream->queuedBytes = 0;
+    mStream->clockStarted = false;
   }
   SetEvent(mStream->wake);
 }
@@ -335,13 +345,26 @@ double MusicPlayer::position() const
 {
   if(!mStream)
     return 0.0;
-  Lock locked(mStream->lock);
-  LARGE_INTEGER now;
-  QueryPerformanceCounter(&now);
-  double const sinceLastPacket = static_cast<double>(now.QuadPart - mStream->playedAt.QuadPart) / mStream->frequency.QuadPart;
-  double const packetSeconds = static_cast<double>(PacketBytes) / mStream->bytesPerSecond;
-  double const intoPacket = (sinceLastPacket < packetSeconds) ? sinceLastPacket : packetSeconds;
-  return mStream->startSeconds + static_cast<double>(mStream->playedBytes) / mStream->bytesPerSecond + intoPacket;
+  Stream& s = *mStream;
+  Lock locked(s.lock);
+  // still seeking and decoding: the music has not started
+  if(!s.clockStarted)
+    return s.startSeconds;
+
+  DWORD const sample = DirectSoundGetSampleTime();
+  // the counter can restart from 0: go on from where it was
+  if(sample < s.lastSample)
+  {
+    s.anchorSeconds = s.lastSeconds;
+    s.anchorSample = sample;
+  }
+  s.lastSample = sample;
+  double seconds = s.anchorSeconds + (sample - s.anchorSample) / HardwareSamplesPerSecond;
+  // never past what was queued, should the thread fall behind and the stream run dry
+  double const queuedUpTo = s.startSeconds + static_cast<double>(s.queuedBytes) / s.bytesPerSecond;
+  seconds = (seconds < queuedUpTo) ? seconds : queuedUpTo;
+  s.lastSeconds = seconds;
+  return seconds;
 }
 
 } // namespace mutalisk

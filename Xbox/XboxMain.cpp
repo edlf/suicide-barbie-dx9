@@ -4,6 +4,8 @@
 // Controls in the demo, the PC keys in brackets: A pause (space), left / right scrub one second
 // (left / right arrows), with the left trigger held a hundredth (alt), up / down speed (up / down arrows),
 // B restart (R). Any button skips the intro. Back and Start together return to the dashboard.
+// Start opens a menu with the same actions and a list of the scenes to jump to.
+// A 16:9 TV starts with the picture filling the screen.
 // Y shows the demo time, as the PC shows it in its corner, with the free memory, the music and the frame time. On a 16:9 TV, X switches between the
 // whole picture with thin bars at the sides and the picture filling the screen, cut at the top and bottom.
 
@@ -20,6 +22,7 @@
 #include "../Intro.h"
 #include "../TestDemo.h"
 #include "DebugText.h"
+#include "XboxMenu.h"
 
 namespace
 {
@@ -191,7 +194,9 @@ namespace
       parameters.Flags |= D3DPRESENTFLAG_PROGRESSIVE;
     gWidescreen = widescreen;
     gFullScreen = mutalisk::ScreenArea::whole(parameters.BackBufferWidth, parameters.BackBufferHeight);
-    mutalisk::screenArea() = mutalisk::ScreenArea::fit(parameters.BackBufferWidth, parameters.BackBufferHeight, widescreen);
+    // a 16:9 TV starts filled, X or the menu shows the whole picture with thin bars at the sides
+    mutalisk::screenArea() = widescreen ? mutalisk::ScreenArea::fill(parameters.BackBufferWidth, parameters.BackBufferHeight)
+      : mutalisk::ScreenArea::fit(parameters.BackBufferWidth, parameters.BackBufferHeight, false);
     IDirect3DDevice8* device = 0;
     if(FAILED(d3d->CreateDevice(0, D3DDEVTYPE_HAL, NULL, D3DCREATE_HARDWARE_VERTEXPROCESSING, &parameters, &device)))
       return 0;
@@ -229,10 +234,48 @@ namespace
   class FrameTimes
   {
   public:
-    FrameTimes() : mLast(0.0f), mAverage(0.0f), mWorst(0.0f), mSum(0.0f), mMax(0.0f), mCount(0) {}
+    // the frames in the graph, two seconds at 60 frames a second
+    enum { HistoryCount = 120 };
+
+    FrameTimes() : mLast(0.0f), mAverage(0.0f), mWorst(0.0f), mSum(0.0f), mMax(0.0f), mCount(0), mNext(0)
+    {
+      for(unsigned q = 0; q < HistoryCount; ++q)
+        mFrames[q] = mSteps[q] = 0.0f;
+    }
+
+    // how far the demo time moved in the frame, beside the frame's own time
+    void addStep(double seconds)
+    {
+      mSteps[(mNext + HistoryCount - 1) % HistoryCount] = static_cast<float>(seconds);
+    }
+
+    // the frame time (bars, white) and the step of the demo time (lines, yellow) of the last frames,
+    // in a box with lines at 1 and 2 frames of 60 Hz; a smooth demo has both flat and equal
+    void drawGraph(IDirect3DDevice8& device, float left, float top, float scale) const
+    {
+      float const width = 2.0f * scale, height = 40.0f * scale;
+      float const pixelsPerSecond = height / 0.05f;
+      debug_text::fill(device, left, top, HistoryCount * width, height, D3DCOLOR_ARGB(160, 0, 0, 0));
+      for(unsigned q = 0; q < HistoryCount; ++q)
+      {
+        unsigned const index = (mNext + q) % HistoryCount;
+        float const x = left + q * width;
+        float const bar = (mFrames[index] * pixelsPerSecond < height) ? mFrames[index] * pixelsPerSecond : height;
+        debug_text::fill(device, x, top + height - bar, width - scale, bar, D3DCOLOR_ARGB(200, 220, 220, 220));
+        float step = mSteps[index] * pixelsPerSecond;
+        step = (step < 0.0f) ? 0.0f : (step > height) ? height : step;
+        debug_text::fill(device, x, top + height - step - scale, width, 2.0f * scale, D3DCOLOR_XRGB(255, 220, 0));
+      }
+      for(int frames = 1; frames <= 2; ++frames)
+        debug_text::fill(device, left, top + height - frames / 60.0f * pixelsPerSecond, HistoryCount * width, 1.0f,
+          D3DCOLOR_ARGB(200, 255, 80, 80));
+    }
 
     void add(float seconds)
     {
+      mFrames[mNext] = seconds;
+      mSteps[mNext] = 0.0f;
+      mNext = (mNext + 1) % HistoryCount;
       mLast = seconds;
       mSum += seconds;
       mMax = (seconds > mMax) ? seconds : mMax;
@@ -254,6 +297,9 @@ namespace
     float mLast, mAverage, mWorst;
     float mSum, mMax;
     unsigned mCount;
+    float mFrames[HistoryCount];
+    float mSteps[HistoryCount];
+    unsigned mNext;
   };
 
   void renderScreenEffects(mutalisk::ScreenEffects& effects, TestDemo const& demo, float demoTime)
@@ -331,9 +377,12 @@ void __cdecl main()
   float const textScale = fullScreen.height / 480.0f;
   Gamepads pads;
   pads.start();
-  Repeat scrubBack, scrubForward;
+  Repeat scrubBack, scrubForward, menuUp, menuDown;
+  XboxMenu menu;
+  // whether the demo was playing when the menu opened
+  bool playAfterMenu = false;
   bool showTime = false;
-  bool fill = false;
+  bool fill = gWidescreen;
   FrameTimes frameTimes;
   LARGE_INTEGER frequency, last, now;
   QueryPerformanceFrequency(&frequency);
@@ -367,25 +416,85 @@ void __cdecl main()
     }
     else
     {
-      double const step = (held & LeftTrigger) ? 0.01 : 1.0;
-      if(pressed & A) clock.togglePause();
-      if(pressed & Up) clock.faster();
-      if(pressed & Down) clock.slower();
-      if(pressed & B) clock.restart();
-      if((pressed & X) && gWidescreen)
+      int const backSteps = scrubBack.update((held & Left) != 0, (pressed & Left) != 0, seconds);
+      int const forwardSteps = scrubForward.update((held & Right) != 0, (pressed & Right) != 0, seconds);
+      int const upSteps = menuUp.update((held & Up) != 0, (pressed & Up) != 0, seconds);
+      int const downSteps = menuDown.update((held & Down) != 0, (pressed & Down) != 0, seconds);
+      XboxMenu::Settings const settings = { gWidescreen, fill, showTime, clock.speed() };
+      XboxMenu::Command command = { XboxMenu::Command::None, 0.0 };
+      if(menu.isOpen())
       {
-        fill = !fill;
-        mutalisk::screenArea() = fill ? mutalisk::ScreenArea::fill(fullScreen.width, fullScreen.height)
-          : mutalisk::ScreenArea::fit(fullScreen.width, fullScreen.height, true);
+        // one input a frame: the menu is redrawn between them
+        if(pressed & Start) command = menu.handle(XboxMenu::Close, settings);
+        else if(pressed & B) command = menu.handle(XboxMenu::Back, settings);
+        else if(pressed & A) command = menu.handle(XboxMenu::Select, settings);
+        else if(upSteps) command = menu.handle(XboxMenu::Up, settings);
+        else if(downSteps) command = menu.handle(XboxMenu::Down, settings);
+        else if(backSteps) command = menu.handle(XboxMenu::Left, settings);
+        else if(forwardSteps) command = menu.handle(XboxMenu::Right, settings);
       }
-      if(pressed & Y) showTime = !showTime;
-      for(int q = scrubBack.update((held & Left) != 0, (pressed & Left) != 0, seconds); q > 0; --q)
-        clock.back(step);
-      for(int q = scrubForward.update((held & Right) != 0, (pressed & Right) != 0, seconds); q > 0; --q)
-        clock.forward(step);
+      else if((pressed & Start) && !(held & Back))
+      {
+        // paused while the menu is open
+        menu.open();
+        playAfterMenu = !clock.isPaused();
+        if(playAfterMenu)
+          clock.togglePause();
+      }
+      else
+      {
+        double const step = (held & LeftTrigger) ? 0.01 : 1.0;
+        if(pressed & A) clock.togglePause();
+        if(pressed & Up) clock.faster();
+        if(pressed & Down) clock.slower();
+        if(pressed & B) command.kind = XboxMenu::Command::Restart;
+        if(pressed & X) command.kind = XboxMenu::Command::TogglePicture;
+        if(pressed & Y) command.kind = XboxMenu::Command::ToggleOverlay;
+        for(int q = backSteps; q > 0; --q)
+          clock.back(step);
+        for(int q = forwardSteps; q > 0; --q)
+          clock.forward(step);
+      }
+
+      switch(command.kind)
+      {
+      case XboxMenu::Command::Resume:
+        if(playAfterMenu && clock.isPaused())
+          clock.togglePause();
+        break;
+      case XboxMenu::Command::Restart:
+      case XboxMenu::Command::JumpTo:
+        // both play from there
+        if(command.kind == XboxMenu::Command::Restart)
+          clock.restart();
+        else
+          clock.setTime(command.time);
+        if(clock.isPaused())
+          clock.togglePause();
+        break;
+      case XboxMenu::Command::TogglePicture:
+        if(gWidescreen)
+        {
+          fill = !fill;
+          mutalisk::screenArea() = fill ? mutalisk::ScreenArea::fill(fullScreen.width, fullScreen.height)
+            : mutalisk::ScreenArea::fit(fullScreen.width, fullScreen.height, true);
+        }
+        break;
+      case XboxMenu::Command::ToggleOverlay: showTime = !showTime; break;
+      case XboxMenu::Command::Faster: clock.faster(); break;
+      case XboxMenu::Command::Slower: clock.slower(); break;
+      case XboxMenu::Command::Dashboard: XLaunchNewImage(NULL, NULL); break;
+      default: break;
+      }
+      double const timeBefore = clock.time();
       clock.advance(seconds);
+      frameTimes.addStep(clock.time() - timeBefore);
 
       demo->updateFrame(static_cast<float>(clock.time()));
+      // at the end, as the PSP release quits; not while the overlay or the menu is open, so that the
+      // ending can be watched and scrubbed: it quits once both are closed
+      if(demo->isFinished() && !showTime && !menu.isOpen())
+        XLaunchNewImage(NULL, NULL);
       demo->renderFrame();
       renderScreenEffects(screenEffects, *demo, static_cast<float>(clock.time()));
       if(showTime)
@@ -400,8 +509,15 @@ void __cdecl main()
           memory.dwAvailPhys / (1024.0 * 1024.0), music.isPlaying() ? "playing" : "stopped", music.position(),
           frameTimes.last() * 1000.0f, average * 1000.0f, average > 0.0f ? 1.0f / average : 0.0f, frameTimes.worst() * 1000.0f);
         debug_text::draw(*device, text, 24.0f * textScale, 24.0f * textScale, 2.0f * textScale, D3DCOLOR_XRGB(255, 255, 0));
+        frameTimes.drawGraph(*device, 24.0f * textScale, fullScreen.height - 104.0f * textScale, 2.0f * textScale);
         if(!musicError.empty())
           debug_text::draw(*device, musicError.c_str(), 24.0f * textScale, 84.0f * textScale, 2.0f * textScale, D3DCOLOR_XRGB(255, 80, 80));
+      }
+      if(menu.isOpen())
+      {
+        mutalisk::setViewport(*device, fullScreen);
+        XboxMenu::Settings const shown = { gWidescreen, fill, showTime, clock.speed() };
+        menu.draw(*device, shown, textScale);
       }
     }
     device->EndScene();

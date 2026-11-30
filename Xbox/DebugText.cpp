@@ -145,4 +145,42 @@ void draw(IDirect3DDevice8& device, char const* text, float left, float top, flo
   device.DrawPrimitiveUP(D3DPT_QUADLIST, (UINT)vertices.size() / 4, &vertices[0], sizeof(Vertex));
 }
 
+float width(char const* text, float scale)
+{
+  unsigned longest = 0, length = 0;
+  for(char const* c = text; *c; ++c)
+  {
+    length = (*c == '\n') ? 0 : length + 1;
+    longest = (length > longest) ? length : longest;
+  }
+  return longest * 6.0f * scale - scale;
+}
+
+void fill(IDirect3DDevice8& device, float left, float top, float width, float height, D3DCOLOR color)
+{
+  Vertex const quad[4] = {
+    { left, top, 0.0f, 1.0f, color }, { left, top + height, 0.0f, 1.0f, color },
+    { left + width, top + height, 0.0f, 1.0f, color }, { left + width, top, 0.0f, 1.0f, color } };
+
+  device.SetTexture(0, NULL);
+  device.SetRenderState(D3DRS_LIGHTING, FALSE);
+  device.SetRenderState(D3DRS_ZENABLE, FALSE);
+  device.SetRenderState(D3DRS_STENCILENABLE, FALSE);
+  device.SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+  device.SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+  device.SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+  device.SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+  device.SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+  device.SetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+  device.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+  device.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+  device.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+  device.SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+  device.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+  device.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+  device.SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
+  device.DrawPrimitiveUP(D3DPT_QUADLIST, 1, quad, sizeof(Vertex));
+  device.SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+}
+
 } // namespace debug_text

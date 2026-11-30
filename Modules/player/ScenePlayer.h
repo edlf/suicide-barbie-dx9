@@ -28,6 +28,10 @@ struct CSkinnedAlgos
     Vec3 *dstPositions, Vec3* dstNormals,
     size_t srcVertexStride, size_t srcWeightStride, size_t srcBoneIndexStride, size_t dstVertexStride, size_t vertexCount,
     mutalisk::data::skin_info const& skinInfo, BoneMapT const& boneMap, CTransform::t_matrix const* matrixData);
+  // the positions alone, for a mesh whose normals are not used; weights and bone indices are in the vertices
+  static void processSkinPositions(Vec3 const* srcPositions, float const* srcWeights, uint8_t const* srcBoneIndices,
+    Vec3* dstPositions, size_t srcVertexStride, size_t dstVertexStride, size_t vertexCount,
+    mutalisk::data::skin_info const& skinInfo, BoneMapT const& boneMap, CTransform::t_matrix const* matrixData);
 };
 
 struct RenderableScene

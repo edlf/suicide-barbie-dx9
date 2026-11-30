@@ -59,8 +59,11 @@ class TestDemo : public mutalisk::BaseDemoPlayer
 
   Scenes              scn;
   TimelineT           timeline;
-  // the scenes' items of the timeline, replayed by jumpTo()
+  // the scenes' items of the timeline, and on the Xbox its load points, replayed by jumpTo()
   std::vector<Item>   sceneItems;
+#if defined _XBOX
+  std::vector<Item>   loadItems;
+#endif
   float               timeOffset;
   bool                finished;
 
@@ -82,6 +85,7 @@ public:
 
 protected:
   virtual void onStart();
+  void replayUpTo(std::vector<Item> const& items, float t);
 
   void walk();
   void walk_far();
@@ -123,6 +127,7 @@ protected:
   void endBarbie2();
 
   // load points
+  void loadStart();
   void loadFlower();
   void loadSpiral();
   void loadTextScene();

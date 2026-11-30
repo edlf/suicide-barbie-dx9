@@ -14,7 +14,7 @@ public:
   // what the main loop does for the menu
   struct Command
   {
-    enum Kind { None, Resume, Restart, JumpTo, TogglePicture, ToggleOverlay, Faster, Slower, Dashboard };
+    enum Kind { None, Resume, Restart, JumpTo, TogglePicture, NextOverlay, Faster, Slower, Dashboard };
     Kind kind;
     double time; // for JumpTo
   };
@@ -24,7 +24,7 @@ public:
   {
     bool widescreen; // the picture can fill the screen only on a 16:9 TV
     bool fill;
-    bool overlay;
+    char const* overlay; // the debug overlay's mode, by name
     double speed;
   };
 

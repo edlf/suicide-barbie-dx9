@@ -13,16 +13,29 @@ namespace
 
 // Plays the scenes' items from the start up to the time, only starting the scenes' clocks: a scene the
 // viewer jumped into, or back to, continues from where its item started rather than from the jump.
+// On the Xbox the load points are played the same way, so that the textures are those of playing up to
+// the time. The timeline then goes on from the time, rather than through the items in between.
 void TestDemo::jumpTo(float t)
 {
   restartAllScenes();
   setPhase(ClockPhase);
-  for(size_t q = 0; q < sceneItems.size() && sceneItems[q].startFrame <= mutalisk::timeToFrame(t); ++q)
-  {
-    setTime(static_cast<float>(sceneItems[q].startFrame) / mutalisk::FramesPerSecond + FirstFrameDelay);
-    (this->*sceneItems[q].func)();
-  }
+  replayUpTo(sceneItems, t);
+#if defined _XBOX
+  startTexturePlan();
+  replayUpTo(loadItems, t);
+  applyTexturePlan();
+#endif
+  timeline.jump(*this, mutalisk::timeToFrame(t));
   setTime(t);
+}
+
+void TestDemo::replayUpTo(std::vector<Item> const& items, float t)
+{
+  for(size_t q = 0; q < items.size() && items[q].startFrame <= mutalisk::timeToFrame(t); ++q)
+  {
+    setTime(static_cast<float>(items[q].startFrame) / mutalisk::FramesPerSecond + FirstFrameDelay);
+    (this->*items[q].func)();
+  }
 }
 
 void TestDemo::updateFrame(float t)
@@ -328,6 +341,7 @@ __skipUntilWindow:
   // As in the PSP release, which had less memory still: the textures are loaded and unloaded at these points.
   // The scenes themselves stay loaded, the PSP's threaded scene loading and freeing are left out.
   {Item items[] = {
+    Item(0,     ms(00),    S_FUNC(loadStart),        Item::Once),
     Item(0,     ms(00),    S_FUNC(loadFlower),       Item::Once),
     Item(23,    ms(15),    S_FUNC(loadSpiral),       Item::Once),
     Item(40,    ms(71),    S_FUNC(loadTextScene),    Item::Once),
@@ -353,11 +367,11 @@ __skipUntilWindow:
 
     Item()
   };
+  loadItems.assign(items, items + sizeof(items) / sizeof(items[0]) - 1);
   timeline.addScript(items);}
 
-  loadTextures(scn.walk);
-  loadTextures(scn.walkBG);
-  loadTextures(scn.logo);
+  // the textures of the start, read while the intro plays
+  jumpTo(0.0f);
 #endif
 
   if(timeOffset > 0)
@@ -886,6 +900,13 @@ void TestDemo::loadEnd()
 
 #else
 // The load points of the PSP release, their texture loading and unloading as it is there.
+void TestDemo::loadStart()
+{
+  loadTextures(scn.walk);
+  loadTextures(scn.walkBG);
+  loadTextures(scn.logo);
+}
+
 void TestDemo::loadFlower()
 {
   loadTextures(scn.flower);

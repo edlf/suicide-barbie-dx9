@@ -215,12 +215,11 @@ namespace
     }
   };
 
-  // skinned vertex positions of the current frame, every second vertex carries one letter
-  std::vector<D3DXVECTOR3> letterPositions(RenderableMesh const& mesh)
+  // skinned vertex positions of the current frame, of the vertices which carry the letters
+  void letterPositions(RenderableMesh const& mesh, std::vector<D3DXVECTOR3>& positions)
   {
-    std::vector<D3DXVECTOR3> positions(mesh.mBillboards->billboards().size());
-    skinnedPositions(mesh, 2, positions);
-    return positions;
+    positions.resize(mesh.mBillboards->billboards().size());
+    skinnedPositions(mesh, LetterVertexStep, positions);
   }
 
   RenderableMesh& meshOfActor(RenderableSceneT const& scene, size_t actor)
@@ -331,7 +330,7 @@ void prepareChars(RenderableSceneT& scene)
       continue;
 
     srand(0);
-    std::vector<Billboard> letters(mesh.mBlueprint.vertexCount / 2);
+    std::vector<Billboard> letters(mesh.mBlueprint.vertexCount / LetterVertexStep);
     for(size_t letter = 0; letter < letters.size(); ++letter)
     {
       float const u = letterExtent * (rand() % lettersPerRow);
@@ -358,12 +357,17 @@ void renderChars(RenderableSceneT const& scene)
   srand(0);
   std::vector<unsigned> const delays = shuffledOrder(visibleLetters);
 
+  static std::vector<std::vector<D3DXVECTOR3> > positions;
+  positions.resize(actors.size());
+  for(size_t q = 0; q < actors.size(); ++q)
+    letterPositions(meshOfActor(scene, actors[q]), positions[q]);
+
   // each character morphs towards the next one
   for(size_t q = 0; q < actors.size(); ++q)
   {
     RenderableMesh& mesh = meshOfActor(scene, actors[q]);
-    std::vector<D3DXVECTOR3> const from = letterPositions(mesh);
-    std::vector<D3DXVECTOR3> const to = letterPositions(meshOfActor(scene, actors[(q + 1) % actors.size()]));
+    std::vector<D3DXVECTOR3> const& from = positions[q];
+    std::vector<D3DXVECTOR3> const& to = positions[(q + 1) % actors.size()];
     std::vector<Billboard>& letters = mesh.mBillboards->billboards();
 
     for(size_t letter = 0; letter < letters.size(); ++letter)

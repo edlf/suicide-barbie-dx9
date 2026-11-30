@@ -62,6 +62,8 @@ namespace mutalisk
     {
       for(typename RunningScriptsT::iterator it = mScripts.begin(); it != mScripts.end(); ++it)
       {
+        // before its first item, when jumping back to before it
+        it->second = (unsigned)-1;
         for(unsigned currScriptIt = 0; currScriptIt < it->first.size(); ++currScriptIt)
         {
           if(frame >= it->first[currScriptIt].startFrame)

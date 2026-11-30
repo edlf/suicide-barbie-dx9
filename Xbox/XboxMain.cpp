@@ -6,7 +6,9 @@
 // B restart (R). Any button skips the intro. Back and Start together return to the dashboard.
 // Start opens a menu with the same actions and a list of the scenes to jump to.
 // A 16:9 TV starts with the picture filling the screen.
-// Y shows the demo time, as the PC shows it in its corner, with the free memory, the music and the frame time. On a 16:9 TV, X switches between the
+// Y cycles the debug overlay: off; only the graph of the frame times; the demo time, as the PC shows it in its corner, with the free memory,
+// the music and the frame time; and the same with how the frame time splits into update, CPU drawing and
+// GPU time, measured by waiting for the GPU, which makes the frames slower. On a 16:9 TV, X switches between the
 // whole picture with thin bars at the sides and the picture filling the screen, cut at the top and bottom.
 
 #include <xtl.h>
@@ -29,6 +31,16 @@ namespace
 {
   // the first frame after loading reports the whole loading time, as on PC
   float const MaxFrameSeconds = 0.1f;
+  float const OverlayRefreshSeconds = 0.25f;
+
+  // Timings waits for the GPU to measure it, so FrameRate shows the frame rate without that cost
+  enum OverlayMode { OverlayOff, OverlayGraph, OverlayFrameRate, OverlayTimings, OverlayModeCount };
+
+  char const* overlayName(OverlayMode mode)
+  {
+    static char const* const Names[OverlayModeCount] = { "Off", "Graph", "Frame rate", "Timings" };
+    return Names[mode];
+  }
 
   //------------------------------------------------------------------------------------
   // gamepad: the buttons of every connected controller, combined
@@ -178,7 +190,10 @@ namespace
     parameters.BackBufferWidth = hd ? 1280 : 640;
     parameters.BackBufferHeight = hd ? 720 : 480;
     parameters.BackBufferFormat = D3DFMT_LIN_X8R8G8B8;
-    parameters.BackBufferCount = 1;
+    // three buffers: the GPU can start a frame while the last one waits to be shown, so a frame that only
+    // just misses a refresh does not hold up the next. At 720p the third costs 3.7 MB; at the demo's
+    // leanest point (55 to 70 seconds, the most textures loaded) about 6 MB are free before it.
+    parameters.BackBufferCount = 2;
     parameters.EnableAutoDepthStencil = TRUE;
     // the mirror of the phone scenes needs the stencil
     parameters.AutoDepthStencilFormat = D3DFMT_D24S8;
@@ -247,8 +262,8 @@ namespace
   class FrameTimes
   {
   public:
-    // the frames in the graph, two seconds at 60 frames a second
-    enum { HistoryCount = 120 };
+    // the frames in the graph, a second at 60 frames a second
+    enum { HistoryCount = 60 };
 
     FrameTimes() : mLast(0.0f), mAverage(0.0f), mWorst(0.0f), mSum(0.0f), mMax(0.0f), mCount(0), mNext(0)
     {
@@ -268,20 +283,29 @@ namespace
     {
       float const width = 2.0f * scale, height = 40.0f * scale;
       float const pixelsPerSecond = height / 0.05f;
-      debug_text::fill(device, left, top, HistoryCount * width, height, D3DCOLOR_ARGB(160, 0, 0, 0));
+      std::vector<debug_text::Box> boxes;
+      boxes.reserve(2 * HistoryCount + 3);
+      debug_text::Box const background = { left, top, HistoryCount * width, height, D3DCOLOR_ARGB(160, 0, 0, 0) };
+      boxes.push_back(background);
       for(unsigned q = 0; q < HistoryCount; ++q)
       {
         unsigned const index = (mNext + q) % HistoryCount;
         float const x = left + q * width;
         float const bar = (mFrames[index] * pixelsPerSecond < height) ? mFrames[index] * pixelsPerSecond : height;
-        debug_text::fill(device, x, top + height - bar, width - scale, bar, D3DCOLOR_ARGB(200, 220, 220, 220));
+        debug_text::Box const frameBar = { x, top + height - bar, width - scale, bar, D3DCOLOR_ARGB(200, 220, 220, 220) };
+        boxes.push_back(frameBar);
         float step = mSteps[index] * pixelsPerSecond;
         step = (step < 0.0f) ? 0.0f : (step > height) ? height : step;
-        debug_text::fill(device, x, top + height - step - scale, width, 2.0f * scale, D3DCOLOR_XRGB(255, 220, 0));
+        debug_text::Box const stepMark = { x, top + height - step - scale, width, 2.0f * scale, D3DCOLOR_XRGB(255, 220, 0) };
+        boxes.push_back(stepMark);
       }
       for(int frames = 1; frames <= 2; ++frames)
-        debug_text::fill(device, left, top + height - frames / 60.0f * pixelsPerSecond, HistoryCount * width, 1.0f,
-          D3DCOLOR_ARGB(200, 255, 80, 80));
+      {
+        debug_text::Box const line = { left, top + height - frames / 60.0f * pixelsPerSecond, HistoryCount * width, 1.0f,
+          D3DCOLOR_ARGB(200, 255, 80, 80) };
+        boxes.push_back(line);
+      }
+      debug_text::fill(device, &boxes[0], boxes.size());
     }
 
     void add(float seconds)
@@ -313,6 +337,106 @@ namespace
     float mFrames[HistoryCount];
     float mSteps[HistoryCount];
     unsigned mNext;
+  };
+
+  class Stopwatch
+  {
+  public:
+    Stopwatch()
+    {
+      QueryPerformanceFrequency(&mFrequency);
+      restart();
+    }
+
+    void restart() { QueryPerformanceCounter(&mStart); }
+
+    float seconds() const
+    {
+      LARGE_INTEGER now;
+      QueryPerformanceCounter(&now);
+      return static_cast<float>(now.QuadPart - mStart.QuadPart) / mFrequency.QuadPart;
+    }
+
+  private:
+    LARGE_INTEGER mFrequency;
+    LARGE_INTEGER mStart;
+  };
+
+  // Present does not wait on the Xbox, so the CPU could queue frames ahead of the GPU until the push buffer
+  // fills, and then wait in whatever call finds it full: the frames would start at uneven times, take
+  // uneven steps of the demo time, and the picture would judder although the GPU shows one each refresh.
+  // Each frame starts once the GPU has finished the one before the last, so that the CPU works on a frame
+  // while the GPU draws the previous one, and then at the next vertical blank: the frames start in the
+  // display's rhythm, and the demo time moves in steps of whole refreshes.
+  class FramePacer
+  {
+  public:
+    FramePacer() : mNext(0)
+    {
+      for(unsigned q = 0; q < FramesInFlight; ++q)
+        mFences[q] = 0;
+    }
+
+    void waitForNextFrame()
+    {
+      if(mFences[mNext])
+        D3DDevice_BlockOnFence(mFences[mNext]);
+      D3DDevice_BlockUntilVerticalBlank();
+    }
+
+    // after Present
+    void frameSubmitted()
+    {
+      mFences[mNext] = D3DDevice_InsertFence();
+      mNext = (mNext + 1) % FramesInFlight;
+    }
+
+  private:
+    enum { FramesInFlight = 2 };
+    DWORD mFences[FramesInFlight];
+    unsigned mNext;
+  };
+
+  // Where the frame time goes, for the overlay, averaged over a second: the start of the frame (gamepads,
+  // menu, clearing), the update of the demo (clock, timeline, animation), its drawing on the CPU, the GPU
+  // finishing the scenes, the overlay and menu with EndScene, the GPU finishing the screen effects and the
+  // overlay, and Present. Much GPU time with little CPU time is the GPU's fill rate; much Present time is
+  // waiting for the display.
+  class FramePhases
+  {
+  public:
+    enum Phase { Start, Update, Draw, SceneGpu, Overlay, Gpu, Present, PhaseCount };
+
+    FramePhases() : mElapsed(0.0f), mCount(0)
+    {
+      for(unsigned q = 0; q < PhaseCount; ++q)
+        mSums[q] = mAverages[q] = 0.0f;
+    }
+
+    void add(float const (&seconds)[PhaseCount], float frameSeconds)
+    {
+      for(unsigned q = 0; q < PhaseCount; ++q)
+        mSums[q] += seconds[q];
+      ++mCount;
+      mElapsed += frameSeconds;
+      if(mElapsed < 1.0f)
+        return;
+      for(unsigned q = 0; q < PhaseCount; ++q)
+      {
+        mAverages[q] = mSums[q] / mCount;
+        mSums[q] = 0.0f;
+      }
+      mElapsed = 0.0f;
+      mCount = 0;
+    }
+
+    float average(Phase phase) const { return mAverages[phase]; }
+
+  private:
+    float mSums[PhaseCount];
+    float mAverages[PhaseCount];
+    float mElapsed;
+    unsigned mCount;
   };
 
   void renderScreenEffects(mutalisk::ScreenEffects& effects, TestDemo const& demo, float demoTime)
@@ -404,21 +528,30 @@ void __cdecl main()
   XboxMenu menu;
   // whether the demo was playing when the menu opened
   bool playAfterMenu = false;
-  bool showTime = false;
+  OverlayMode overlay = OverlayOff;
   bool fill = gWidescreen;
   FrameTimes frameTimes;
+  FramePhases framePhases;
+  FramePacer pacer;
+  std::vector<debug_text::Box> overlayText;
+  Stopwatch overlayAge;
+  float phaseSeconds[FramePhases::PhaseCount] = {};
   LARGE_INTEGER frequency, last, now;
   QueryPerformanceFrequency(&frequency);
   QueryPerformanceCounter(&last);
 
   for(;;)
   {
+    pacer.waitForNextFrame();
+    Stopwatch phase;
     QueryPerformanceCounter(&now);
     float seconds = static_cast<float>(now.QuadPart - last.QuadPart) / frequency.QuadPart;
     last = now;
     frameTimes.add(seconds);
     if(seconds > MaxFrameSeconds)
       seconds = MaxFrameSeconds;
+    // only frames of the demo with the overlay's timings shown
+    bool measurePhases = false;
 
     pads.poll();
     unsigned const held = pads.held(), pressed = pads.pressed();
@@ -443,7 +576,7 @@ void __cdecl main()
       int const forwardSteps = scrubForward.update((held & Right) != 0, (pressed & Right) != 0, seconds);
       int const upSteps = menuUp.update((held & Up) != 0, (pressed & Up) != 0, seconds);
       int const downSteps = menuDown.update((held & Down) != 0, (pressed & Down) != 0, seconds);
-      XboxMenu::Settings const settings = { gWidescreen, fill, showTime, clock.speed() };
+      XboxMenu::Settings const settings = { gWidescreen, fill, overlayName(overlay), clock.speed() };
       XboxMenu::Command command = { XboxMenu::Command::None, 0.0 };
       if(menu.isOpen())
       {
@@ -472,7 +605,7 @@ void __cdecl main()
         if(pressed & Down) clock.slower();
         if(pressed & B) command.kind = XboxMenu::Command::Restart;
         if(pressed & X) command.kind = XboxMenu::Command::TogglePicture;
-        if(pressed & Y) command.kind = XboxMenu::Command::ToggleOverlay;
+        if(pressed & Y) command.kind = XboxMenu::Command::NextOverlay;
         for(int q = backSteps; q > 0; --q)
           clock.back(step);
         for(int q = forwardSteps; q > 0; --q)
@@ -503,12 +636,17 @@ void __cdecl main()
             : mutalisk::ScreenArea::fit(fullScreen.width, fullScreen.height, true);
         }
         break;
-      case XboxMenu::Command::ToggleOverlay: showTime = !showTime; break;
+      case XboxMenu::Command::NextOverlay:
+        overlay = static_cast<OverlayMode>((overlay + 1) % OverlayModeCount);
+        overlayText.clear();
+        break;
       case XboxMenu::Command::Faster: clock.faster(); break;
       case XboxMenu::Command::Slower: clock.slower(); break;
       case XboxMenu::Command::Dashboard: XLaunchNewImage(NULL, NULL); break;
       default: break;
       }
+      phaseSeconds[FramePhases::Start] = phase.seconds();
+      phase.restart();
       double const timeBefore = clock.time();
       clock.advance(seconds);
       frameTimes.addStep(clock.time() - timeBefore);
@@ -516,37 +654,86 @@ void __cdecl main()
       if(clock.hasJumped())
         demo->jumpTo(static_cast<float>(clock.time()));
       demo->updateFrame(static_cast<float>(clock.time()));
+      phaseSeconds[FramePhases::Update] = phase.seconds();
+      phase.restart();
       // at the end, as the PSP release quits; not while the overlay or the menu is open, so that the
       // ending can be watched and scrubbed: it quits once both are closed
-      if(demo->isFinished() && !showTime && !menu.isOpen())
+      if(demo->isFinished() && overlay == OverlayOff && !menu.isOpen())
         XLaunchNewImage(NULL, NULL);
       mutalisk::updateTextureLoading();
       demo->renderFrame();
+      float const sceneDrawSeconds = phase.seconds();
+      if(overlay == OverlayTimings)
+      {
+        // only for the timings: the GPU's time for the scenes, apart from the screen effects'
+        phase.restart();
+        D3DDevice_BlockOnFence(D3DDevice_InsertFence());
+        phaseSeconds[FramePhases::SceneGpu] = phase.seconds();
+      }
+      phase.restart();
       renderScreenEffects(screenEffects, *demo, static_cast<float>(clock.time()));
-      if(showTime)
+      phaseSeconds[FramePhases::Draw] = sceneDrawSeconds + phase.seconds();
+      phase.restart();
+      measurePhases = overlay == OverlayTimings;
+      if(overlay != OverlayOff)
       {
         mutalisk::setViewport(*device, fullScreen);
-        MEMORYSTATUS memory;
-        GlobalMemoryStatus(&memory);
-        float const average = frameTimes.average();
-        char text[256];
-        _snprintf(text, sizeof(text), "demoTime: %0.2f @ %0.2f  free: %0.1f MB  data: %s\nmusic: %s %0.2f\n"
-          "frame: %0.1f ms  avg %0.1f (%0.0f fps)  max %0.1f\n%s", clock.time(), clock.speed(),
-          memory.dwAvailPhys / (1024.0 * 1024.0), dataRoot.c_str(), music.isPlaying() ? "playing" : "stopped", music.position(),
-          frameTimes.last() * 1000.0f, average * 1000.0f, average > 0.0f ? 1.0f / average : 0.0f, frameTimes.worst() * 1000.0f, music.debugText().c_str());
-        debug_text::draw(*device, text, 24.0f * textScale, 24.0f * textScale, 2.0f * textScale, D3DCOLOR_XRGB(255, 255, 0));
+        bool const showText = overlay != OverlayGraph;
+        // laid out again only a few times a second: the numbers cannot be read faster, and the layout costs
+        if(showText && (overlayText.empty() || overlayAge.seconds() >= OverlayRefreshSeconds))
+        {
+          overlayAge.restart();
+          MEMORYSTATUS memory;
+          GlobalMemoryStatus(&memory);
+          float const average = frameTimes.average();
+          char timings[96] = "";
+          if(overlay == OverlayTimings)
+            _snprintf(timings, sizeof(timings), "start %0.1f upd %0.1f draw %0.1f scn %0.1f ovl %0.1f fx %0.1f pres %0.1f\n",
+              framePhases.average(FramePhases::Start) * 1000.0f, framePhases.average(FramePhases::Update) * 1000.0f,
+              framePhases.average(FramePhases::Draw) * 1000.0f, framePhases.average(FramePhases::SceneGpu) * 1000.0f,
+              framePhases.average(FramePhases::Overlay) * 1000.0f,
+              framePhases.average(FramePhases::Gpu) * 1000.0f, framePhases.average(FramePhases::Present) * 1000.0f);
+          timings[sizeof(timings) - 1] = 0;
+          char text[384];
+          _snprintf(text, sizeof(text), "demoTime: %0.2f @ %0.2f  free: %0.1f MB  data: %s\nmusic: %s %0.2f\n"
+            "frame: %0.1f ms  avg %0.1f (%0.0f fps)  max %0.1f\n%s%s",
+            clock.time(), clock.speed(),
+            memory.dwAvailPhys / (1024.0 * 1024.0), dataRoot.c_str(), music.isPlaying() ? "playing" : "stopped", music.position(),
+            frameTimes.last() * 1000.0f, average * 1000.0f, average > 0.0f ? 1.0f / average : 0.0f, frameTimes.worst() * 1000.0f,
+            timings, music.debugText().c_str());
+          text[sizeof(text) - 1] = 0;
+          debug_text::layout(*device, text, 24.0f * textScale, 24.0f * textScale, 2.0f * textScale, D3DCOLOR_XRGB(255, 255, 0),
+            overlayText);
+        }
+        if(showText && !overlayText.empty())
+          debug_text::fill(*device, &overlayText[0], overlayText.size());
         frameTimes.drawGraph(*device, 24.0f * textScale, fullScreen.height - 104.0f * textScale, 2.0f * textScale);
-        if(!musicError.empty())
-          debug_text::draw(*device, musicError.c_str(), 24.0f * textScale, 102.0f * textScale, 2.0f * textScale, D3DCOLOR_XRGB(255, 80, 80));
+        if(showText && !musicError.empty())
+          debug_text::draw(*device, musicError.c_str(), 24.0f * textScale, 120.0f * textScale, 2.0f * textScale, D3DCOLOR_XRGB(255, 80, 80));
       }
       if(menu.isOpen())
       {
         mutalisk::setViewport(*device, fullScreen);
-        XboxMenu::Settings const shown = { gWidescreen, fill, showTime, clock.speed() };
+        XboxMenu::Settings const shown = { gWidescreen, fill, overlayName(overlay), clock.speed() };
         menu.draw(*device, shown, textScale);
       }
     }
     device->EndScene();
+    if(measurePhases)
+    {
+      phaseSeconds[FramePhases::Overlay] = phase.seconds();
+      // only for the timings: waiting here keeps the CPU from starting the next frame meanwhile
+      phase.restart();
+      D3DDevice_BlockOnFence(D3DDevice_InsertFence());
+      phaseSeconds[FramePhases::Gpu] = phase.seconds();
+    }
+    phase.restart();
     device->Present(NULL, NULL, NULL, NULL);
+    pacer.frameSubmitted();
+    if(measurePhases)
+    {
+      phaseSeconds[FramePhases::Present] = phase.seconds();
+      framePhases.add(phaseSeconds, frameTimes.last());
+    }
   }
 }

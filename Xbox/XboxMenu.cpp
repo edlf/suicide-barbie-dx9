@@ -80,7 +80,7 @@ void XboxMenu::describe(unsigned row, Settings const& settings, char* text, unsi
   case RestartItem:   _snprintf(text, size, "Restart demo"); break;
   case ScenesItem:    _snprintf(text, size, "Jump to scene  >"); break;
   case PictureItem:   _snprintf(text, size, "Picture:  < %s >", settings.fill ? "Fill" : "Whole"); break;
-  case OverlayItem:   _snprintf(text, size, "Debug overlay:  < %s >", settings.overlay ? "On" : "Off"); break;
+  case OverlayItem:   _snprintf(text, size, "Debug overlay:  < %s >", settings.overlay); break;
   case SpeedItem:     _snprintf(text, size, "Speed:  < %0.2fx >", settings.speed); break;
   case DashboardItem: _snprintf(text, size, "Return to dashboard"); break;
   default:            text[0] = 0; break;
@@ -128,7 +128,7 @@ XboxMenu::Command XboxMenu::handle(Input input, Settings const& settings)
     switch(item)
     {
     case PictureItem: command.kind = Command::TogglePicture; break;
-    case OverlayItem: command.kind = Command::ToggleOverlay; break;
+    case OverlayItem: command.kind = Command::NextOverlay; break;
     case SpeedItem:
       if(input != Select)
         command.kind = (input == Left) ? Command::Slower : Command::Faster;

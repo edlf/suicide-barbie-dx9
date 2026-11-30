@@ -85,6 +85,55 @@ namespace
     float x, y, z, rhw;
     D3DCOLOR color;
   };
+
+  void appendQuad(std::vector<Vertex>& vertices, debug_text::Box const& box)
+  {
+    float const right = box.left + box.width, bottom = box.top + box.height;
+    Vertex const quad[4] = {
+      { box.left, box.top, 0.0f, 1.0f, box.color }, { box.left, bottom, 0.0f, 1.0f, box.color },
+      { right, bottom, 0.0f, 1.0f, box.color }, { right, box.top, 0.0f, 1.0f, box.color } };
+    vertices.insert(vertices.end(), quad, quad + 4);
+  }
+
+  void setFillStates(IDirect3DDevice8& device)
+  {
+    device.SetTexture(0, NULL);
+    device.SetRenderState(D3DRS_LIGHTING, FALSE);
+    device.SetRenderState(D3DRS_ZENABLE, FALSE);
+    device.SetRenderState(D3DRS_STENCILENABLE, FALSE);
+    device.SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+    device.SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+    device.SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+    device.SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+    device.SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    device.SetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+    device.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+    device.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+    device.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+    device.SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+    device.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+    device.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+    device.SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
+  }
+
+  // the lit pixels of a glyph's row, as runs of neighbouring pixels
+  void appendRuns(std::vector<debug_text::Box>& runs, unsigned char row, float left, float top, float scale, D3DCOLOR color)
+  {
+    int column = 0;
+    while(column < 5)
+    {
+      if(!(row & (0x10 >> column)))
+      {
+        ++column;
+        continue;
+      }
+      int const first = column;
+      while(column < 5 && (row & (0x10 >> column)))
+        ++column;
+      debug_text::Box const run = { left + first * scale, top, (column - first) * scale, scale, color };
+      runs.push_back(run);
+    }
+  }
 }
 
 namespace debug_text
@@ -92,13 +141,22 @@ namespace debug_text
 
 void draw(IDirect3DDevice8& device, char const* text, float left, float top, float scale, D3DCOLOR color)
 {
+  std::vector<Box> boxes;
+  layout(device, text, left, top, scale, color, boxes);
+  if(!boxes.empty())
+    fill(device, &boxes[0], boxes.size());
+}
+
+void layout(IDirect3DDevice8& device, char const* text, float left, float top, float scale, D3DCOLOR color,
+  std::vector<Box>& runs)
+{
   float const advance = 6.0f * scale;
   float const lineHeight = 9.0f * scale;
   D3DVIEWPORT8 viewport;
   device.GetViewport(&viewport);
   float const right = static_cast<float>(viewport.X + viewport.Width) - 24.0f;
 
-  std::vector<Vertex> vertices;
+  runs.resize(0);
   float x = left, y = top;
   for(char const* c = text; *c; ++c)
   {
@@ -113,37 +171,10 @@ void draw(IDirect3DDevice8& device, char const* text, float left, float top, flo
     if(glyph)
     {
       for(int row = 0; row < 7; ++row)
-        for(int column = 0; column < 5; ++column)
-        {
-          if(!(glyph->rows[row] & (0x10 >> column)))
-            continue;
-          float const x0 = x + column * scale, y0 = y + row * scale;
-          Vertex const quad[4] = {
-            { x0, y0, 0.0f, 1.0f, color }, { x0, y0 + scale, 0.0f, 1.0f, color },
-            { x0 + scale, y0 + scale, 0.0f, 1.0f, color }, { x0 + scale, y0, 0.0f, 1.0f, color } };
-          vertices.insert(vertices.end(), quad, quad + 4);
-        }
+        appendRuns(runs, glyph->rows[row], x, y + row * scale, scale, color);
     }
     x += advance;
   }
-  if(vertices.empty())
-    return;
-
-  device.SetTexture(0, NULL);
-  device.SetRenderState(D3DRS_LIGHTING, FALSE);
-  device.SetRenderState(D3DRS_ZENABLE, FALSE);
-  device.SetRenderState(D3DRS_STENCILENABLE, FALSE);
-  device.SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-  device.SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-  device.SetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
-  device.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-  device.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
-  device.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-  device.SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
-  device.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-  device.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-  device.SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
-  device.DrawPrimitiveUP(D3DPT_QUADLIST, (UINT)vertices.size() / 4, &vertices[0], sizeof(Vertex));
 }
 
 void progress(IDirect3DDevice8& device, char const* label, float part, float textScale)
@@ -179,31 +210,23 @@ float width(char const* text, float scale)
   return longest * 6.0f * scale - scale;
 }
 
+void fill(IDirect3DDevice8& device, Box const* boxes, size_t count)
+{
+  if(count == 0)
+    return;
+  std::vector<Vertex> vertices;
+  vertices.reserve(count * 4);
+  for(size_t q = 0; q < count; ++q)
+    appendQuad(vertices, boxes[q]);
+  setFillStates(device);
+  device.DrawPrimitiveUP(D3DPT_QUADLIST, static_cast<UINT>(count), &vertices[0], sizeof(Vertex));
+  device.SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+}
+
 void fill(IDirect3DDevice8& device, float left, float top, float width, float height, D3DCOLOR color)
 {
-  Vertex const quad[4] = {
-    { left, top, 0.0f, 1.0f, color }, { left, top + height, 0.0f, 1.0f, color },
-    { left + width, top + height, 0.0f, 1.0f, color }, { left + width, top, 0.0f, 1.0f, color } };
-
-  device.SetTexture(0, NULL);
-  device.SetRenderState(D3DRS_LIGHTING, FALSE);
-  device.SetRenderState(D3DRS_ZENABLE, FALSE);
-  device.SetRenderState(D3DRS_STENCILENABLE, FALSE);
-  device.SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-  device.SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-  device.SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-  device.SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-  device.SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-  device.SetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
-  device.SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-  device.SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
-  device.SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-  device.SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
-  device.SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-  device.SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-  device.SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
-  device.DrawPrimitiveUP(D3DPT_QUADLIST, 1, quad, sizeof(Vertex));
-  device.SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+  Box const box = { left, top, width, height, color };
+  fill(device, &box, 1);
 }
 
 } // namespace debug_text

@@ -18,7 +18,9 @@ void renderSprites(RenderableSceneT const& scene);
 void prepareBalls(RenderableSceneT& scene);
 void renderBalls(RenderableSceneT const& scene);
 
-// the skinned characters become clouds of letters which morph into each other
+// the skinned characters become clouds of letters which morph into each other; each letter sits on a vertex,
+// every LetterVertexStep-th of the mesh, so the others need no skinning
+enum { LetterVertexStep = 2 };
 void prepareChars(RenderableSceneT& scene);
 void renderChars(RenderableSceneT const& scene);
 

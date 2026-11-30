@@ -71,14 +71,35 @@ BaseDemoPlayer::Scene const& BaseDemoPlayer::load(Scene& scene, std::string cons
 #if defined _XBOX
 void BaseDemoPlayer::loadTextures(Scene& scene)
 {
-  if(scene.renderable.get())
+  if(mPhase == ClockPhase)
+    scene.texturesWanted = true;
+  else if(scene.renderable.get())
     mutalisk::loadTextures(*scene.renderable);
 }
 
 void BaseDemoPlayer::unloadTextures(Scene& scene)
 {
-  if(scene.renderable.get())
+  if(mPhase == ClockPhase)
+    scene.texturesWanted = false;
+  else if(scene.renderable.get())
     mutalisk::unloadTextures(*scene.renderable);
+}
+
+void BaseDemoPlayer::startTexturePlan()
+{
+  for(size_t q = 0; q < mLoadedScenes.size(); ++q)
+    mLoadedScenes[q]->texturesWanted = false;
+}
+
+// the unloading first, so that the memory is free for the loading
+void BaseDemoPlayer::applyTexturePlan()
+{
+  for(size_t q = 0; q < mLoadedScenes.size(); ++q)
+    if(!mLoadedScenes[q]->texturesWanted && mLoadedScenes[q]->renderable.get())
+      mutalisk::unloadTextures(*mLoadedScenes[q]->renderable);
+  for(size_t q = 0; q < mLoadedScenes.size(); ++q)
+    if(mLoadedScenes[q]->texturesWanted && mLoadedScenes[q]->renderable.get())
+      mutalisk::loadTextures(*mLoadedScenes[q]->renderable);
 }
 #endif
 

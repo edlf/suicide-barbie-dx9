@@ -1,5 +1,6 @@
 #include "xboxScenePlayer.h"
 #include "xboxScreenArea.h"
+#include "Particles.h"
 
 #include <algorithm>
 #include <ctype.h>
@@ -741,16 +742,44 @@ namespace {
     dst[BaseEffect::InvWorldMatrix] = invWorld;
   }
 
+  // With lerp blending and no depth writes a pixel of alpha 0 changes nothing, so the alpha test can skip
+  // it: that spares the GPU the transparent parts of the layers at 720p, such as the corners of the face's
+  // balls and the cut-outs of the flower's layers.
+  bool canSkipTransparentPixels(IDirect3DDevice8& device)
+  {
+    DWORD blending = FALSE, depthWrites = TRUE, source = 0, destination = 0;
+    device.GetRenderState(D3DRS_ALPHABLENDENABLE, &blending);
+    device.GetRenderState(D3DRS_ZWRITEENABLE, &depthWrites);
+    device.GetRenderState(D3DRS_SRCBLEND, &source);
+    device.GetRenderState(D3DRS_DESTBLEND, &destination);
+    return blending && !depthWrites && source == D3DBLEND_SRCALPHA && destination == D3DBLEND_INVSRCALPHA;
+  }
+
+  void drawMesh(IDirect3DDevice8& device, RenderableMesh const& mesh, unsigned subset);
+
   void render(RenderContext& rc, RenderableMesh const& mesh, unsigned subset = 0)
   {
     IDirect3DDevice8& device = *rc.device;
+    bool const skipTransparent = canSkipTransparentPixels(device);
+    if(skipTransparent)
+    {
+      device.SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
+      device.SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
+      device.SetRenderState(D3DRS_ALPHAREF, 0);
+    }
     if(mesh.mBillboards.get())
     {
       effects::commitDraw(true);
       mesh.mBillboards->draw(device);
-      return;
     }
+    else
+      drawMesh(device, mesh, subset);
+    if(skipTransparent)
+      device.SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+  }
 
+  void drawMesh(IDirect3DDevice8& device, RenderableMesh const& mesh, unsigned subset)
+  {
     mutalisk::data::mesh const& data = mesh.mBlueprint;
     D3DPRIMITIVETYPE const primitiveType = toXboxPrimitiveType(data.primitiveType);
 
@@ -981,6 +1010,20 @@ void CSkinnedAlgos::processSkinMesh(RenderableMesh& mesh, BoneMapT const& boneMa
 
   uint8_t const* srcRaw = mesh.mBlueprint.vertexData;
   uint8_t* dstRaw = &mesh.mSkinnedVertices[0];
+  size_t const stride = mesh.mBlueprint.vertexStride;
+
+  // a mesh drawn as letters is not drawn itself: only the positions of the vertices under the letters are used
+  if(mesh.mBillboards.get())
+  {
+    processSkinPositions(
+      reinterpret_cast<Vec3 const*>(srcRaw + layout.position),
+      reinterpret_cast<float const*>(srcRaw + layout.weights),
+      reinterpret_cast<uint8_t const*>(srcRaw + layout.boneIndices),
+      reinterpret_cast<Vec3*>(dstRaw + offsetof(SkinnedVertex, position)),
+      stride * LetterVertexStep, sizeof(SkinnedVertex) * LetterVertexStep, mesh.mBlueprint.vertexCount / LetterVertexStep,
+      *mesh.mBlueprint.skinInfo, boneMap, matrices);
+    return;
+  }
 
   processSkinMesh(
     reinterpret_cast<Vec3 const*>(srcRaw + layout.position),
@@ -991,9 +1034,9 @@ void CSkinnedAlgos::processSkinMesh(RenderableMesh& mesh, BoneMapT const& boneMa
     reinterpret_cast<Vec3*>(dstRaw + offsetof(SkinnedVertex, position)),
     reinterpret_cast<Vec3*>(dstRaw + offsetof(SkinnedVertex, normal)),
 
-    mesh.mBlueprint.vertexStride,                      // srcVertexStride
-    mesh.mBlueprint.vertexStride,                      // srcWeightStride
-    mesh.mBlueprint.vertexStride,                      // srcBoneIndexStride
+    stride,                                         // srcVertexStride
+    stride,                                         // srcWeightStride
+    stride,                                         // srcBoneIndexStride
     sizeof(SkinnedVertex),                          // dstVertexStride
     mesh.mBlueprint.vertexCount,
 

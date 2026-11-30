@@ -1,17 +1,24 @@
 # Builds the demo in Release and packs it with the data it loads into build\package\SuicideBarbie.zip.
 # The executable, the effect files and the data share one folder, so the demo runs by opening ScenePlayer.exe.
+# -XP builds for Windows XP with the v141_xp toolset instead (ReleaseXP or DebugXP) and writes SuicideBarbieXP.zip.
 param(
-  [string]$Configuration = 'Release'
+  [string]$Configuration = 'Release',
+  [switch]$XP
 )
 
 $ErrorActionPreference = 'Stop'
+$packageName = 'SuicideBarbie'
+if ($XP) {
+  $Configuration = "${Configuration}XP"
+  $packageName = 'SuicideBarbieXP'
+}
 $root = $PSScriptRoot
 $solution = Join-Path $root 'ScenePlayer_2022.sln'
 $buildFolder = Join-Path $root "build\$Configuration"
 $dataFolder = Join-Path $root 'BarbieData'
 $packageFolder = Join-Path $root 'build\package'
-$stagingFolder = Join-Path $packageFolder 'SuicideBarbie'
-$zipPath = Join-Path $packageFolder 'SuicideBarbie.zip'
+$stagingFolder = Join-Path $packageFolder $packageName
+$zipPath = Join-Path $packageFolder "$packageName.zip"
 
 function Find-MSBuild {
   $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'

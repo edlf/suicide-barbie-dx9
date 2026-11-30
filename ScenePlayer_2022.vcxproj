@@ -3,28 +3,47 @@
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32"><Configuration>Debug</Configuration><Platform>Win32</Platform></ProjectConfiguration>
     <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <!-- for Windows XP (SP3): the v141 toolset of Visual Studio 2017, whose libraries support XP -->
+    <ProjectConfiguration Include="DebugXP|Win32"><Configuration>DebugXP</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="ReleaseXP|Win32"><Configuration>ReleaseXP</Configuration><Platform>Win32</Platform></ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{9C04CC2D-C188-4443-A185-CB0BCA6ED98D}</ProjectGuid>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <IsXP>false</IsXP>
+    <IsXP Condition="'$(Configuration)'=='DebugXP' Or '$(Configuration)'=='ReleaseXP'">true</IsXP>
+    <!-- v141 needs the exact version of the Windows SDK: the latest installed -->
+    <WindowsTargetPlatformVersion Condition="'$(IsXP)'=='true'">$([Microsoft.Build.Utilities.ToolLocationHelper]::GetLatestSDKTargetPlatformVersion('Windows', '10.0'))</WindowsTargetPlatformVersion>
+    <IsDebug>false</IsDebug>
+    <IsDebug Condition="'$(Configuration)'=='Debug' Or '$(Configuration)'=='DebugXP'">true</IsDebug>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset Condition="'$(IsXP)'=='true'">v141</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
-    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(IsDebug)'=='true'">true</UseDebugLibraries>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+    <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.props" />
+  </ImportGroup>
   <PropertyGroup>
     <OutDir>$(SolutionDir)build/$(Configuration)/</OutDir>
     <IntDir>$(SolutionDir)build/obj/$(ProjectName)/$(Configuration)/</IntDir>
   </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+  <ItemDefinitionGroup Condition="'$(IsDebug)'=='true'">
     <ClCompile><PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions><RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary><Optimization>Disabled</Optimization></ClCompile>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+  <ItemDefinitionGroup Condition="'$(IsDebug)'!='true'">
     <ClCompile><PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions><RuntimeLibrary>MultiThreaded</RuntimeLibrary><Optimization>MaxSpeed</Optimization></ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(IsXP)'=='true'">
+    <!-- the thread safe initialisation of static variables needs thread local storage that XP does not set up in every case -->
+    <!-- the Windows headers then declare only what XP has -->
+    <ClCompile><AdditionalOptions>/Zc:threadSafeInit- %(AdditionalOptions)</AdditionalOptions><PreprocessorDefinitions>WINVER=0x0501;_WIN32_WINNT=0x0501;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
+    <Link><MinimumRequiredVersion>5.01</MinimumRequiredVersion></Link>
   </ItemDefinitionGroup>
   <PropertyGroup>
     <TargetName>ScenePlayer</TargetName>
@@ -84,6 +103,9 @@
     <ClCompile Include="Modules/player/Transform.cpp" />
     <ClCompile Include="guicon.cpp" />
     <ClCompile Include="ScenePlayer.cpp" />
+    <!-- the Windows XP build only: the functions of Vista the C runtime imports -->
+    <ClCompile Include="XpCompat.cpp"><ExcludedFromBuild Condition="'$(IsXP)'!='true'">true</ExcludedFromBuild></ClCompile>
+    <MASM Include="XpImports.asm"><ExcludedFromBuild Condition="'$(IsXP)'!='true'">true</ExcludedFromBuild></MASM>
     <ClCompile Include="TestDemo.cpp" />
     <ClCompile Include="Blinky.cpp" />
     <ClCompile Include="Modules/player/dx9ScreenEffects.cpp" />
@@ -227,5 +249,8 @@
     <ProjectReference Include="zlib\zlib_2022.vcxproj"><Project>{E626C1B1-069D-4DAA-B66C-CBE25962F00A}</Project></ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.targets" />
+  </ImportGroup>
   <Import Project="packages\Microsoft.DXSDK.D3DX.9.29.952.8\build\native\Microsoft.DXSDK.D3DX.targets" Condition="Exists('packages\Microsoft.DXSDK.D3DX.9.29.952.8\build\native\Microsoft.DXSDK.D3DX.targets')" />
 </Project>

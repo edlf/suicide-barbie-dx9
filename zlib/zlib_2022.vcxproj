@@ -3,27 +3,37 @@
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32"><Configuration>Debug</Configuration><Platform>Win32</Platform></ProjectConfiguration>
     <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <!-- for the Windows XP build of the demo: the v141 toolset of Visual Studio 2017, whose libraries support XP -->
+    <ProjectConfiguration Include="DebugXP|Win32"><Configuration>DebugXP</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="ReleaseXP|Win32"><Configuration>ReleaseXP</Configuration><Platform>Win32</Platform></ProjectConfiguration>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{E626C1B1-069D-4DAA-B66C-CBE25962F00A}</ProjectGuid>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <IsXP>false</IsXP>
+    <IsXP Condition="'$(Configuration)'=='DebugXP' Or '$(Configuration)'=='ReleaseXP'">true</IsXP>
+    <!-- v141 needs the exact version of the Windows SDK: the latest installed -->
+    <WindowsTargetPlatformVersion Condition="'$(IsXP)'=='true'">$([Microsoft.Build.Utilities.ToolLocationHelper]::GetLatestSDKTargetPlatformVersion('Windows', '10.0'))</WindowsTargetPlatformVersion>
+    <IsDebug>false</IsDebug>
+    <IsDebug Condition="'$(Configuration)'=='Debug' Or '$(Configuration)'=='DebugXP'">true</IsDebug>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset Condition="'$(IsXP)'=='true'">v141</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
-    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(IsDebug)'=='true'">true</UseDebugLibraries>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <PropertyGroup>
     <OutDir>$(SolutionDir)build/$(Configuration)/</OutDir>
     <IntDir>$(SolutionDir)build/obj/$(ProjectName)/$(Configuration)/</IntDir>
   </PropertyGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+  <ItemDefinitionGroup Condition="'$(IsDebug)'=='true'">
     <ClCompile><PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions><RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary><Optimization>Disabled</Optimization></ClCompile>
   </ItemDefinitionGroup>
-  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+  <ItemDefinitionGroup Condition="'$(IsDebug)'!='true'">
     <ClCompile><PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions><RuntimeLibrary>MultiThreaded</RuntimeLibrary><Optimization>MaxSpeed</Optimization></ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup>

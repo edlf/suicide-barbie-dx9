@@ -25,6 +25,8 @@ Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x86 = Debug|x86
 		Release|x86 = Release|x86
+		DebugXP|x86 = DebugXP|x86
+		ReleaseXP|x86 = ReleaseXP|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{9C04CC2D-C188-4443-A185-CB0BCA6ED98D}.Debug|x86.ActiveCfg = Debug|Win32
@@ -35,6 +37,22 @@ Global
 		{E626C1B1-069D-4DAA-B66C-CBE25962F00A}.Debug|x86.Build.0 = Debug|Win32
 		{E626C1B1-069D-4DAA-B66C-CBE25962F00A}.Release|x86.ActiveCfg = Release|Win32
 		{E626C1B1-069D-4DAA-B66C-CBE25962F00A}.Release|x86.Build.0 = Release|Win32
+		{9C04CC2D-C188-4443-A185-CB0BCA6ED98D}.DebugXP|x86.ActiveCfg = DebugXP|Win32
+		{9C04CC2D-C188-4443-A185-CB0BCA6ED98D}.DebugXP|x86.Build.0 = DebugXP|Win32
+		{9C04CC2D-C188-4443-A185-CB0BCA6ED98D}.ReleaseXP|x86.ActiveCfg = ReleaseXP|Win32
+		{9C04CC2D-C188-4443-A185-CB0BCA6ED98D}.ReleaseXP|x86.Build.0 = ReleaseXP|Win32
+		{E626C1B1-069D-4DAA-B66C-CBE25962F00A}.DebugXP|x86.ActiveCfg = DebugXP|Win32
+		{E626C1B1-069D-4DAA-B66C-CBE25962F00A}.DebugXP|x86.Build.0 = DebugXP|Win32
+		{E626C1B1-069D-4DAA-B66C-CBE25962F00A}.ReleaseXP|x86.ActiveCfg = ReleaseXP|Win32
+		{E626C1B1-069D-4DAA-B66C-CBE25962F00A}.ReleaseXP|x86.Build.0 = ReleaseXP|Win32
+		{5D8E2A41-7B3C-4F96-8E21-6C4A9B3D7F12}.DebugXP|x86.ActiveCfg = Release|x64
+		{5D8E2A41-7B3C-4F96-8E21-6C4A9B3D7F12}.ReleaseXP|x86.ActiveCfg = Release|x64
+		{6B1F2C4D-3E5A-4F70-8A91-2C3D4E5F6071}.DebugXP|x86.ActiveCfg = Release|x64
+		{6B1F2C4D-3E5A-4F70-8A91-2C3D4E5F6071}.ReleaseXP|x86.ActiveCfg = Release|x64
+		{8C2E3D5F-4B6A-4071-9AB2-3D4E5F607182}.DebugXP|x86.ActiveCfg = Release|x64
+		{8C2E3D5F-4B6A-4071-9AB2-3D4E5F607182}.ReleaseXP|x86.ActiveCfg = Release|x64
+		{3A7D9E21-5C4B-4E8F-9B16-7F2A0C8D4E53}.DebugXP|x86.ActiveCfg = Release|x64
+		{3A7D9E21-5C4B-4E8F-9B16-7F2A0C8D4E53}.ReleaseXP|x86.ActiveCfg = Release|x64
 		{5D8E2A41-7B3C-4F96-8E21-6C4A9B3D7F12}.Debug|x86.ActiveCfg = Debug|x64
 		{5D8E2A41-7B3C-4F96-8E21-6C4A9B3D7F12}.Debug|x86.Build.0 = Debug|x64
 		{5D8E2A41-7B3C-4F96-8E21-6C4A9B3D7F12}.Release|x86.ActiveCfg = Release|x64

@@ -22,6 +22,15 @@ On PC the space bar pauses, left and right scrub (a hundredth of a second with A
 * It builds only the demo, not the asset tools, so the FBX SDK is not needed
 
 
+#### Windows XP build
+The `ReleaseXP` and `DebugXP` configurations build the demo for Windows XP SP3 and later, with the `v141` toolset of Visual Studio 2017, whose libraries still support XP (the asset tools are not built in them). Visual Studio 2022 no longer offers the XP toolset (`v141_xp`) with its Windows 7.1A SDK, so these use the current Windows SDK and mark the executable for Windows 5.01.
+* In the Visual Studio 2022 installer, under Individual components, add "MSVC v141 - VS 2017 C++ x64/x86 build tools"
+* The C runtime of the current Windows SDK imports six functions of Vista (`FlsAlloc`, `FlsFree`, `FlsGetValue`, `FlsSetValue`, `InitializeCriticalSectionEx`, `IsThreadAFiber`), and XP would refuse to start a program that imports them. `XpImports.asm` takes the place of these imports and `XpCompat.cpp` supplies the functions: those of Windows where it has them, otherwise thread local storage and the critical sections of XP. Check with `dumpbin /imports build\ReleaseXP\ScenePlayer.exe` that no other function of a later Windows appears after a change of the SDK
+* `msbuild ScenePlayer_2022.sln -t:ScenePlayer -p:Configuration=ReleaseXP -p:Platform=x86` writes `build\ReleaseXP\ScenePlayer.exe`, and `powershell -ExecutionPolicy Bypass -File package.ps1 -XP` writes `build\package\SuicideBarbieXP.zip`
+* The D3DX DLLs beside the executable are those of the DirectX SDK of June 2010, which run on XP; the C runtime is linked in, so nothing needs installing
+* It needs a processor with SSE2 (Pentium 4, Athlon 64 or later) and a Direct3D 9 card with pixel shader 2.0
+
+
 #### Original Xbox build (in progress)
 `Xbox\ScenePlayer_Xbox.vcxproj` builds for the original Xbox with [RXDK](https://github.com/Team-Resurgent/RXDK) (the XDK on Visual Studio 2022). The intro and the whole demo play with the music and the bloom, in 64 MB, drawn with the fixed function pipeline as on PSP.
 * Controller: any button skips the intro; in the demo A pauses, left and right scrub (a hundredth of a second with the left trigger held), up and down change the speed, B restarts, X switches a 16:9 screen between the picture filling it (cut at the top and bottom, the default) and the whole picture with thin bars at the sides, Y cycles the debug overlay (off, graph, frame rate, timings), Start opens a menu (resume, restart, jump to a scene, picture, overlay, speed, dashboard), Back and Start together return to the dashboard, as the demo itself does at its end (557 seconds, after the music, as in the PSP release), unless the debug overlay or the menu is open; it then returns once both are closed

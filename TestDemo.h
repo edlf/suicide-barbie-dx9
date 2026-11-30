@@ -78,6 +78,10 @@ public:
   bool isFinished() const { return finished; }
   // after the time was changed by the viewer: the scenes continue as if the demo had played up to it
   void jumpTo(float t);
+  // start() in two steps, for loading the scenes while the intro plays: loadScenes() can run on another
+  // thread, finishStart() then runs on the main thread
+  void loadScenes();
+  void finishStart();
   void updateFrame(float t);
   void renderFrame();
   void drawMirrorFrame(Scene const& scene, unsigned mirrorActorId, unsigned reflectedActorId);

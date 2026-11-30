@@ -177,7 +177,7 @@ void layout(IDirect3DDevice8& device, char const* text, float left, float top, f
   }
 }
 
-void progress(IDirect3DDevice8& device, char const* label, float part, float textScale)
+void drawProgress(IDirect3DDevice8& device, char const* label, float part, float textScale)
 {
   part = (part < 0.0f) ? 0.0f : (part > 1.0f) ? 1.0f : part;
   D3DVIEWPORT8 viewport;
@@ -190,11 +190,16 @@ void progress(IDirect3DDevice8& device, char const* label, float part, float tex
   _snprintf(text, sizeof(text), "%s  %d%%", label, static_cast<int>(part * 100.0f));
   text[sizeof(text) - 1] = 0;
 
-  device.Clear(0, NULL, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
-  device.BeginScene();
   draw(device, text, left, top - 18.0f * textScale - 9.0f * scale, scale, D3DCOLOR_XRGB(200, 200, 200));
   fill(device, left, top, barWidth, barHeight, D3DCOLOR_ARGB(255, 40, 40, 40));
   fill(device, left, top, barWidth * part, barHeight, D3DCOLOR_ARGB(255, 200, 200, 200));
+}
+
+void progress(IDirect3DDevice8& device, char const* label, float part, float textScale)
+{
+  device.Clear(0, NULL, D3DCLEAR_TARGET, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
+  device.BeginScene();
+  drawProgress(device, label, part, textScale);
   device.EndScene();
   device.Present(NULL, NULL, NULL, NULL);
 }

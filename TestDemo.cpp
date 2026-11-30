@@ -165,6 +165,13 @@ namespace {
 }
 
 void TestDemo::onStart() {
+  loadScenes();
+  finishStart();
+}
+
+// the scenes and their timeline; on the Xbox on a thread of its own while the intro plays, so this touches
+// nothing the main thread uses meanwhile, and makes no call to the device
+void TestDemo::loadScenes() {
   timeOffset = 0;
 
   {Item items[] = {
@@ -339,7 +346,10 @@ __skipUntilWindow:
     load(scn.endBack,  "suicidebarbie2\\dx9\\suicidebarbie_back2.msk");
     load(scn.end,    "suicidebarbie2\\dx9\\suicidebarbie2.msk");
   }
+}
 
+// what follows the loading, on the main thread
+void TestDemo::finishStart() {
 #if defined _XBOX
   // As in the PSP release, which had less memory still: the textures are loaded and unloaded at these points.
   // The scenes themselves stay loaded, the PSP's threaded scene loading and freeing are left out.

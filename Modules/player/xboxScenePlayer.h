@@ -39,7 +39,7 @@ struct RenderContext
 struct RenderableMesh
 {
   RenderableMesh(mutalisk::data::mesh const& blueprint);
-  ~RenderableMesh() {}
+  ~RenderableMesh();
 
   mutalisk::data::mesh const&    mBlueprint;
 
@@ -47,8 +47,12 @@ struct RenderableMesh
   // texture coordinates (the Xbox has no vertex format with their five blend weights)
   DWORD              mVertexFormat;
   unsigned            mVertexStride;
-  com_ptr<IDirect3DVertexBuffer8>  mVertices;
-  com_ptr<IDirect3DIndexBuffer8>  mIndices;
+  // buffers set up without the device, in memory of the mesh's own: the scenes are loaded on a thread while
+  // the intro plays, and the device is not thread safe; unused (no memory) for skinned meshes
+  IDirect3DVertexBuffer8      mVertices;
+  IDirect3DIndexBuffer8       mIndices;
+  void*              mVertexMemory;
+  void*              mIndexMemory;
   // skinned meshes are transformed on the CPU every frame and drawn from here
   std::vector<unsigned char>    mSkinnedVertices;
 

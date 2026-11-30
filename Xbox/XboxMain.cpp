@@ -217,18 +217,62 @@ namespace
     return device;
   }
 
-  // the progress of loading the scenes
-  struct LoadingBar
+  // Loads the scenes on a thread of its own (TestDemo::loadScenes()) while the main thread plays the intro,
+  // as the PSP release did; the main thread then finishes the start.
+  class SceneLoader
   {
-    IDirect3DDevice8* device;
-    float textScale;
-    unsigned scenes;
+  public:
+    SceneLoader() : mDemo(0), mThread(0), mLoaded(0), mScenes(1) {}
+
+    void start(TestDemo& demo)
+    {
+      mDemo = &demo;
+      mScenes = TestDemo::sceneCount();
+      demo.onSceneLoaded = &SceneLoader::sceneLoaded;
+      demo.onSceneLoadedContext = this;
+      mThread = CreateThread(NULL, 0, &SceneLoader::entry, this, 0, NULL);
+      if(!mThread)
+        throw std::runtime_error("cannot start the scene loader");
+      // below the main thread, which mostly waits for the next frame: the intro keeps its pace
+      SetThreadPriority(mThread, THREAD_PRIORITY_BELOW_NORMAL);
+    }
+
+    // whether the thread has finished; error() then says whether it failed
+    bool isDone() const { return mThread && WaitForSingleObject(mThread, 0) == WAIT_OBJECT_0; }
+    std::string const& error() const { return mError; }
+    float progress() const { return static_cast<float>(mLoaded) / mScenes; }
+
+  private:
+    static DWORD WINAPI entry(void* context)
+    {
+      SceneLoader& loader = *static_cast<SceneLoader*>(context);
+      try
+      {
+        loader.mDemo->loadScenes();
+      }
+      catch(std::exception const& error)
+      {
+        loader.mError = error.what();
+      }
+      catch(...)
+      {
+        loader.mError = "loading failed";
+      }
+      if(loader.mError.empty() && loader.mLoaded == 0)
+        loader.mError = "no scenes loaded";
+      return 0;
+    }
 
     static void sceneLoaded(void* context, unsigned loaded)
     {
-      LoadingBar const& bar = *static_cast<LoadingBar*>(context);
-      debug_text::progress(*bar.device, "Loading", bar.scenes ? static_cast<float>(loaded) / bar.scenes : 1.0f, bar.textScale);
+      InterlockedExchange(const_cast<LONG*>(&static_cast<SceneLoader*>(context)->mLoaded), static_cast<LONG>(loaded));
     }
+
+    TestDemo* mDemo;
+    HANDLE mThread;
+    LONG volatile mLoaded;
+    unsigned mScenes;
+    std::string mError;
   };
 
   // a plain color on screen, for loading and for errors
@@ -475,6 +519,9 @@ void __cdecl main()
 
   Intro intro;
   std::auto_ptr<TestDemo> demo;
+  SceneLoader loader;
+  // whether the scenes are loaded and the start finished
+  bool started = false;
   mutalisk::ScreenEffects screenEffects;
   try
   {
@@ -487,13 +534,7 @@ void __cdecl main()
     demo.reset(new TestDemo());
     demo->setPath(dataRoot);
     demo->platformSetup(*device);
-    // a loading bar, a step for each scene
-    LoadingBar loadingBar = { device, loadingTextScale, TestDemo::sceneCount() };
-    demo->onSceneLoaded = &LoadingBar::sceneLoaded;
-    demo->onSceneLoadedContext = &loadingBar;
-    LoadingBar::sceneLoaded(&loadingBar, 0);
-    demo->start();
-    demo->onSceneLoaded = 0;
+    loader.start(*demo);
   }
   catch(std::exception const& error)
   {
@@ -558,6 +599,24 @@ void __cdecl main()
     if((held & (Back | Start)) == (Back | Start))
       XLaunchNewImage(NULL, NULL);
 
+    // the rest of the start once the scenes are loaded, during the intro if it still plays, so that the
+    // textures of the first scenes are read meanwhile
+    if(!started && loader.isDone())
+    {
+      if(!loader.error().empty())
+        fail(*device, loader.error().c_str());
+      demo->onSceneLoaded = 0;
+      try
+      {
+        demo->finishStart();
+      }
+      catch(std::exception const& error)
+      {
+        fail(*device, error.what());
+      }
+      started = true;
+    }
+
     // the whole back buffer, so that the bars of a 4:3 TV stay black, then only the picture
     mutalisk::setViewport(*device, fullScreen);
     device->Clear(0, NULL, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL, D3DCOLOR_XRGB(0, 0, 0), 1.0f, 0);
@@ -569,6 +628,12 @@ void __cdecl main()
       if(pressed)
         intro.skip();
       intro.render();
+    }
+    else if(!started)
+    {
+      // the intro was shorter than the loading, or skipped
+      mutalisk::setViewport(*device, fullScreen);
+      debug_text::drawProgress(*device, "Loading", loader.progress(), loadingTextScale);
     }
     else
     {

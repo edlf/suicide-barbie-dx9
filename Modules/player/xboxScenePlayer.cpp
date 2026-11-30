@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <stdio.h>
+#include <xgraphics.h>
 #include <string.h>
 #include <Modules/effects/all.h>
 #include <Modules/effects/Library.h>
@@ -399,8 +400,18 @@ namespace {
 } // namespace
 
 RenderableMesh::RenderableMesh(mutalisk::data::mesh const& blueprint)
-: mBlueprint(blueprint), mVertexFormat(0), mVertexStride(0)
+: mBlueprint(blueprint), mVertexFormat(0), mVertexStride(0), mVertexMemory(0), mIndexMemory(0)
 {
+  memset(&mVertices, 0, sizeof(mVertices));
+  memset(&mIndices, 0, sizeof(mIndices));
+}
+
+RenderableMesh::~RenderableMesh()
+{
+  // the device frees only the buffers it created itself
+  if(mVertexMemory)
+    D3D_FreeContiguousMemory(mVertexMemory);
+  delete[] static_cast<BYTE*>(mIndexMemory);
 }
 
 XboxRenderableScene::XboxRenderableScene(mutalisk::data::scene const& blueprint)
@@ -524,23 +535,20 @@ std::auto_ptr<RenderableMesh> prepare(RenderContext& rc, mutalisk::data::mesh co
   mesh->mVertexStride = data.vertexStride;
   ASSERT(data.indexSize == 2);
 
-  DX_MSG("create vertex buffer") =
-    rc.device->CreateVertexBuffer(data.vertexDataSize, 0, mesh->mVertexFormat, D3DPOOL_DEFAULT, &mesh->mVertices);
-  {
-    BYTE* target = 0;
-    DX_MSG("lock vertex buffer for writing") = mesh->mVertices->Lock(0, 0, &target, 0);
-    memcpy(target, data.vertexData, data.vertexDataSize);
-    mesh->mVertices->Unlock();
-  }
+  // as CreateVertexBuffer and CreateIndexBuffer do, but without the device (see RenderableMesh): the GPU reads
+  // the vertices from contiguous memory, the CPU the indices
+  mesh->mVertexMemory = D3D_AllocContiguousMemory(data.vertexDataSize, D3DVERTEXBUFFER_ALIGNMENT);
+  if(!mesh->mVertexMemory)
+    throw std::runtime_error("out of memory for vertices");
+  memcpy(mesh->mVertexMemory, data.vertexData, data.vertexDataSize);
+  XGSetVertexBufferHeader(data.vertexDataSize, 0, mesh->mVertexFormat, D3DPOOL_DEFAULT, &mesh->mVertices, 0);
+  mesh->mVertices.Register(mesh->mVertexMemory);
 
-  DX_MSG("create index buffer") =
-    rc.device->CreateIndexBuffer(data.indexCount * data.indexSize, 0, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &mesh->mIndices);
-  {
-    BYTE* target = 0;
-    DX_MSG("lock index buffer for writing") = mesh->mIndices->Lock(0, 0, &target, 0);
-    memcpy(target, data.indexData, data.indexCount * data.indexSize);
-    mesh->mIndices->Unlock();
-  }
+  unsigned const indexSize = data.indexCount * data.indexSize;
+  mesh->mIndexMemory = new BYTE[indexSize];
+  memcpy(mesh->mIndexMemory, data.indexData, indexSize);
+  XGSetIndexBufferHeader(indexSize, 0, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &mesh->mIndices, 0);
+  mesh->mIndices.Data = reinterpret_cast<DWORD>(mesh->mIndexMemory);
   return mesh;
 }
 
@@ -809,8 +817,8 @@ namespace {
     }
     else
     {
-      device.SetStreamSource(0, mesh.mVertices, mesh.mVertexStride);
-      device.SetIndices(mesh.mIndices, 0);
+      device.SetStreamSource(0, const_cast<IDirect3DVertexBuffer8*>(&mesh.mVertices), mesh.mVertexStride);
+      device.SetIndices(const_cast<IDirect3DIndexBuffer8*>(&mesh.mIndices), 0);
       device.DrawIndexedPrimitive(primitiveType, 0, data.vertexCount, firstIndex, faceCount);
     }
   }

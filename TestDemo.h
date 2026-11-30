@@ -59,11 +59,9 @@ class TestDemo : public mutalisk::BaseDemoPlayer
 
   Scenes              scn;
   TimelineT           timeline;
-  // the scenes' items of the timeline, and on the Xbox its load points, replayed by jumpTo()
+  // the scenes' items and the load points of the timeline, replayed by jumpTo()
   std::vector<Item>   sceneItems;
-#if defined _XBOX
   std::vector<Item>   loadItems;
-#endif
   float               timeOffset;
   bool                finished;
 
@@ -138,16 +136,11 @@ protected:
   void loadPhoneA();
   void loadPhoneB();
   void loadText();
-  void loadXXX();
-
   void loadDreamPre();
   void loadDreamA();
   void loadDreamB();
-  void loadWeaponScenes();
   void loadWeaponA();
-  void loadExploScenes();
   void loadWeaponB();
-  void loadWindowScenes();
   void loadWindow();
 
   void loadEndScenes();

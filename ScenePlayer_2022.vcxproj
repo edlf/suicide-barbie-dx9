@@ -97,6 +97,9 @@
     <ClCompile Include="Modules/player/Animators.cpp" />
     <ClCompile Include="Modules/player/DemoPlayer.cpp" />
     <ClCompile Include="Modules/player/dx9ScenePlayer.cpp" />
+    <ClCompile Include="Modules/player/dx9TextureStreamer.cpp" />
+    <!-- the Ogg Vorbis decoder for the music, as it is -->
+    <ClCompile Include="ThirdParty/stb/stb_vorbis.c"><WarningLevel>TurnOffAllWarnings</WarningLevel></ClCompile>
     <!-- same file name as the root ScenePlayer.cpp -->
     <ClCompile Include="Modules/player/ScenePlayer.cpp"><ObjectFileName>$(IntDir)player_ScenePlayer.obj</ObjectFileName></ClCompile>
     <ClCompile Include="Modules/player/TimeControl.cpp" />
@@ -233,6 +236,8 @@
     <ClInclude Include="Modules/player/DemoPlayer.h" />
     <ClInclude Include="Modules/player/dx9Platform.h" />
     <ClInclude Include="Modules/player/dx9ScenePlayer.h" />
+    <ClInclude Include="Modules/player/dx9TextureStreamer.h" />
+    <ClInclude Include="ThirdParty/stb/stb_image.h" />
     <ClInclude Include="Modules/player/platform.h" />
     <ClInclude Include="Modules/player/Renderer.h" />
     <ClInclude Include="Modules/player/ScenePlayer.h" />

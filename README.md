@@ -6,6 +6,8 @@ Any key skips the intro. Unlike on PSP it plays after loading has finished, not 
 
 On PC the space bar pauses, left and right scrub (a hundredth of a second with Alt held), up and down change the speed, page up and page down go to the previous and next scene, R restarts, Tab hides the text and the buttons, F1 shows the help and Escape quits. The buttons at the top right do the same, and their list jumps to a scene; the text shows the demo time, the speed and the scene playing. The scenes, and where they start, are in `DemoParts.h`, which the Xbox menu uses too.
 
+As on the Xbox, the scenes' textures are loaded and freed while the demo plays, at the load points of the PSP release (`TestDemo.cpp`): a thread of its own reads the PNG files (with stb_image, in `ThirdParty\stb`), and the textures are made at the start of a frame (`Modules\player\dx9TextureStreamer.cpp`). After a seek the load points up to the new time are played again, so the textures are those of playing up to it. `ScenePlayer.exe --preload-textures` loads every texture with its scene before the demo starts instead.
+
 
 #### Requirements
 * Visual Studio 2022 (v143 toolset) with a Windows 10 or 11 SDK
@@ -17,7 +19,8 @@ On PC the space bar pauses, left and right scrub (a hundredth of a second with A
 
 
 #### Packaging a release
-`package.ps1` builds the demo in Release and writes `build\package\SuicideBarbie.zip`: `ScenePlayer.exe`, the effect files, the D3DX DLL and the data the demo loads (the scenes' `dx9` folders, the intro images and the music), all in one folder, so the demo runs by opening `ScenePlayer.exe`.
+`package.ps1` builds the demo in Release and writes `build\package\SuicideBarbie.zip`: `ScenePlayer.exe`, the effect files, the D3DX DLL and the data the demo loads (the scenes' `dx9` folders, the intro images and the music, as Ogg Vorbis only), all in one folder, so the demo runs by opening `ScenePlayer.exe`.
+* On PC the demo plays `music\suicidebarbie.ogg`, decoded with stb_vorbis (`ThirdParty\stb`), or the WAV when there is no Ogg file; the Xbox plays the WMA file
 * `powershell -ExecutionPolicy Bypass -File package.ps1`, or `-Configuration Debug` for a Debug build
 * It builds only the demo, not the asset tools, so the FBX SDK is not needed
 

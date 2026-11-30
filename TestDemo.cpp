@@ -16,18 +16,16 @@ namespace
 
 // Plays the scenes' items from the start up to the time, only starting the scenes' clocks: a scene the
 // viewer jumped into, or back to, continues from where its item started rather than from the jump.
-// On the Xbox the load points are played the same way, so that the textures are those of playing up to
+// The load points are played the same way, so that the textures are those of playing up to
 // the time. The timeline then goes on from the time, rather than through the items in between.
 void TestDemo::jumpTo(float t)
 {
   restartAllScenes();
   setPhase(ClockPhase);
   replayUpTo(sceneItems, t);
-#if defined _XBOX
   startTexturePlan();
   replayUpTo(loadItems, t);
   applyTexturePlan();
-#endif
   timeline.jump(*this, mutalisk::timeToFrame(t));
   setTime(t);
 }
@@ -350,9 +348,9 @@ __skipUntilWindow:
 
 // what follows the loading, on the main thread
 void TestDemo::finishStart() {
-#if defined _XBOX
   // As in the PSP release, which had less memory still: the textures are loaded and unloaded at these points.
-  // The scenes themselves stay loaded, the PSP's threaded scene loading and freeing are left out.
+  // The scenes themselves stay loaded, the PSP's threaded scene loading and freeing are left out. On PC the
+  // points do nothing when the textures are preloaded.
   {Item items[] = {
     Item(0,     ms(00),    S_FUNC(loadStart),        Item::Once),
     Item(0,     ms(00),    S_FUNC(loadFlower),       Item::Once),
@@ -365,14 +363,11 @@ void TestDemo::finishStart() {
     Item(85,    ms(18),    S_FUNC(loadDreamPre),     Item::Once),
 
     Item(92,    ms(18),    S_FUNC(loadDreamA),       Item::Once),
-    Item(115.5, ms(22),    S_FUNC(loadWeaponScenes), Item::Once),
     Item(123,   ms(90),    S_FUNC(loadDreamB),       Item::Once),
 
     Item(154.5, ms(13),    S_FUNC(loadWeaponA),      Item::Once),
-    Item(165,   ms(13),    S_FUNC(loadExploScenes),  Item::Once),
     Item(184,   ms(34),    S_FUNC(loadWeaponB),      Item::Once),
 
-    Item(208,   ms(00),    S_FUNC(loadWindowScenes), Item::Once),
     Item(226,   ms(00),    S_FUNC(loadWindow),       Item::Once),
 
     Item(234,   ms(20),    S_FUNC(loadEndScenes),    Item::Once),
@@ -385,7 +380,6 @@ void TestDemo::finishStart() {
 
   // the textures of the start, read while the intro plays
   jumpTo(0.0f);
-#endif
 
   if(timeOffset > 0)
   {
@@ -825,93 +819,6 @@ void TestDemo::endBarbie2()
   ppBloom(0.2f, 114, 200, 160);
 }
 
-#if !defined _XBOX
-void TestDemo::loadExploScenes()
-{
-  scn.phone1.renderable->mResources.animCharSet.reset();
-  scn.phone2.renderable->mResources.animCharSet.reset();
-  scn.phone3.renderable->mResources.animCharSet.reset();
-  scn.phone4.renderable->mResources.animCharSet.reset();
-  scn.phoneTrans.renderable->mResources.animCharSet.reset();
-  scn.phone1.renderable->mResources.meshes.resize(0);
-  scn.phone2.renderable->mResources.meshes.resize(0);
-  scn.phone3.renderable->mResources.meshes.resize(0);
-  scn.phone4.renderable->mResources.meshes.resize(0);
-  scn.phoneTrans.renderable->mResources.meshes.resize(0);
-
-  scn.textBG.renderable->mResources.animCharSet.reset();
-  scn.text.renderable->mResources.animCharSet.reset();
-  scn.jealousy.renderable->mResources.animCharSet.reset();
-  scn.beer1.renderable->mResources.animCharSet.reset();
-  scn.beer2.renderable->mResources.animCharSet.reset();
-  scn.garlic1.renderable->mResources.animCharSet.reset();
-  scn.garlic2.renderable->mResources.animCharSet.reset();
-
-  scn.textBG.renderable->mResources.meshes.resize(0);
-  scn.text.renderable->mResources.meshes.resize(0);
-  scn.jealousy.renderable->mResources.meshes.resize(0);
-  scn.beer1.renderable->mResources.meshes.resize(0);
-  scn.beer2.renderable->mResources.meshes.resize(0);
-  scn.garlic1.renderable->mResources.meshes.resize(0);
-  scn.garlic2.renderable->mResources.meshes.resize(0);
-
-  load(scn.bullet1,  "bull1\\dx9\\bull1.msk");
-  load(scn.bullet2,  "bull2\\dx9\\bull2.msk");
-  load(scn.expGirl1BG,"back_01\\dx9\\back_01.msk");
-  load(scn.expGirl2BG,"back_02\\dx9\\back_02.msk");
-  load(scn.expGirl1,  "exgirl1\\dx9\\exgirl1.msk");
-  load(scn.expGirl2,  "exgirl2\\dx9\\exgirl2.msk");
-}
-
-void TestDemo::loadWindowScenes()
-{
-  scn.mix1.renderable->mResources.animCharSet.reset();
-  scn.mix2.renderable->mResources.animCharSet.reset();
-  scn.mix3.renderable->mResources.animCharSet.reset();
-  scn.reload.renderable->mResources.animCharSet.reset();
-  scn.m16.renderable->mResources.animCharSet.reset();
-  scn.gun.renderable->mResources.animCharSet.reset();
-
-  scn.mix1.renderable->mResources.meshes.resize(0);
-  scn.mix2.renderable->mResources.meshes.resize(0);
-  scn.mix3.renderable->mResources.meshes.resize(0);
-  scn.reload.renderable->mResources.meshes.resize(0);
-  scn.m16.renderable->mResources.meshes.resize(0);
-  scn.gun.renderable->mResources.meshes.resize(0);
-
-  //  scn.bullet1.renderable->mResources.animCharSet.reset();
-  //  scn.expGirl1BG.renderable->mResources.animCharSet.reset();
-  //  scn.expGirl1.renderable->mResources.animCharSet.reset();
-  //  scn.bullet2.renderable->mResources.animCharSet.reset();
-
-  load(scn.windowBarbie, "suicidebarbie1\\dx9\\suicidebarbie1.msk");
-  load(scn.window, "window\\dx9\\window.msk");
-}
-
-void TestDemo::loadEndScenes() {
-  scn.bullet1.renderable->mResources.animCharSet.reset();
-  scn.expGirl1BG.renderable->mResources.animCharSet.reset();
-  scn.expGirl1.renderable->mResources.animCharSet.reset();
-  scn.bullet2.renderable->mResources.animCharSet.reset();
-
-  scn.expGirl1BG.renderable->mResources.meshes.resize(0);
-  scn.expGirl1.renderable->mResources.meshes.resize(0);
-  scn.bullet2.renderable->mResources.meshes.resize(0);
-
-  load(scn.endBack,  "suicidebarbie2\\dx9\\suicidebarbie_back2.msk");
-  load(scn.end,  "suicidebarbie2\\dx9\\suicidebarbie2.msk");
-}
-
-void TestDemo::loadEnd()
-{
-  //  scn.expGirl2BG.renderable->mResources.animCharSet.reset();
-  //  scn.expGirl2.renderable->mResources.animCharSet.reset();
-
-  //  scn.expGirl2BG.renderable->mResources.meshes.resize(0);
-  //  scn.expGirl2.renderable->mResources.meshes.resize(0);
-}
-
-#else
 // The load points of the PSP release, their texture loading and unloading as it is there.
 void TestDemo::loadStart()
 {
@@ -978,10 +885,6 @@ void TestDemo::loadDreamA()
   loadTextures(scn.garlic2);
 }
 
-void TestDemo::loadWeaponScenes()
-{
-}
-
 void TestDemo::loadDreamB()
 {
   unloadTextures(scn.textWalk);
@@ -1004,10 +907,6 @@ void TestDemo::loadWeaponA()
   loadTextures(scn.m16);
 }
 
-void TestDemo::loadExploScenes()
-{
-}
-
 void TestDemo::loadWeaponB()
 {
   unloadTextures(scn.mix1);
@@ -1019,10 +918,6 @@ void TestDemo::loadWeaponB()
   loadTextures(scn.expGirl2BG);
   loadTextures(scn.expGirl1);
   loadTextures(scn.expGirl2);
-}
-
-void TestDemo::loadWindowScenes()
-{
 }
 
 void TestDemo::loadWindow()
@@ -1044,7 +939,6 @@ void TestDemo::loadEnd()
   loadTextures(scn.endBack);
   loadTextures(scn.end);
 }
-#endif
 
 void TestDemo::quitDemo() {
   finished = true;

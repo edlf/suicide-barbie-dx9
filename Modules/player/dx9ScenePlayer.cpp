@@ -1,4 +1,5 @@
 #include "dx9ScenePlayer.h"
+#include "dx9TextureStreamer.h"
 
 #include <memory>
 #include <d3d9types.h>
@@ -81,13 +82,47 @@ namespace {
 } // namespace
 
 ////////////////////////////////////////////////
-//template <>
-static com_ptr<IDirect3DTexture9> prepare(RenderContext& rc, std::string fileName)
+namespace
 {
-  com_ptr<IDirect3DTexture9> resource;
-  DX_MSG("load texture") =
-    D3DXCreateTextureFromFileA(rc.device, (getResourcePath() + fileName).c_str(), &resource);
-  return resource;
+  bool gTextureStreaming = true;
+
+  // made when first asked for, so that its thread starts only when the textures are streamed
+  TextureStreamer& textureStreamer()
+  {
+    static TextureStreamer streamer;
+    return streamer;
+  }
+
+  com_ptr<IDirect3DTexture9> loadTexture(RenderContext& rc, std::string const& fileName)
+  {
+    com_ptr<IDirect3DTexture9> resource;
+    DX_MSG("load texture") =
+      D3DXCreateTextureFromFileA(rc.device, (getResourcePath() + fileName).c_str(), &resource);
+    return resource;
+  }
+}
+
+void setTextureStreaming(bool streaming)
+{
+  gTextureStreaming = streaming;
+}
+
+void loadTextures(Dx9RenderableScene& scene)
+{
+  if(gTextureStreaming)
+    textureStreamer().request(scene);
+}
+
+void unloadTextures(Dx9RenderableScene& scene)
+{
+  if(gTextureStreaming)
+    textureStreamer().release(scene);
+}
+
+void updateTextureLoading(IDirect3DDevice9& device)
+{
+  if(gTextureStreaming)
+    textureStreamer().update(device);
 }
 
 ////////////////////////////////////////////////
@@ -102,11 +137,16 @@ std::auto_ptr<Dx9RenderableScene> prepare(RenderContext& rc, mutalisk::data::sce
     scene->mResources.meshes[q].blueprint = loadResource<mutalisk::data::mesh>(data.meshIds[q]);
     scene->mResources.meshes[q].renderable = prepare(rc, *scene->mResources.meshes[q].blueprint);
   }
+  // streamed: only the files now, the TextureStreamer makes the textures later
   scene->mNativeResources.textures.resize(data.textureIds.size());
   for(size_t q = 0; q < data.textureIds.size(); ++q)
   {
-    scene->mNativeResources.textures[q] = prepare(rc, data.textureIds[q]); //loadResource<IDirect3DTexture9>(rc, data.textureIds[q]);
+    if(gTextureStreaming)
+      scene->mTexturePaths.push_back(getResourcePath() + data.textureIds[q]);
+    else
+      scene->mNativeResources.textures[q] = loadTexture(rc, data.textureIds[q]);
   }
+  scene->mTexturesLoaded = scene->mTexturePaths.empty();
 
   scene->mResources.animCharSet = loadResource<mutant::anim_character_set>(data.animCharId);
 
@@ -451,6 +491,8 @@ typedef RenderContext    RenderContextT;
 void render(RenderContext& rc, Dx9RenderableScene const& scene, int maxActors)
 {
   (void) maxActors;
+  if(!scene.mTexturesLoaded)
+    textureStreamer().makeReady(*rc.device, const_cast<Dx9RenderableScene&>(scene));
 
   bool animatedActors = gSettings.forceAnimatedActors;
   bool animatedCamera = gSettings.forceAnimatedCamera;

@@ -42,7 +42,22 @@
 #include <Modules/player/DemoClock.h>
 #include <Modules/player/dx9ScreenEffects.h>
 
+#include <shellapi.h>
+#pragma comment(lib, "shell32.lib")
+
 namespace {
+  // whether the demo was started with the option, such as --preload-textures, which loads every texture before the
+  // demo starts instead of at the load points
+  bool hasCommandLineOption(wchar_t const* option) {
+    int count = 0;
+    LPWSTR* const arguments = CommandLineToArgvW(GetCommandLineW(), &count);
+    bool found = false;
+    for(int q = 1; arguments && q < count && !found; ++q)
+      found = wcscmp(arguments[q], option) == 0;
+    LocalFree(arguments);
+    return found;
+  }
+
   // the build copies the effect files next to the executable
   std::wstring pathBesideExecutable(std::wstring const& fileName) {
     WCHAR executable[MAX_PATH] = {0};
@@ -390,6 +405,7 @@ HRESULT CALLBACK OnCreateDevice( IDirect3DDevice9* pd3dDevice, const D3DSURFACE_
   }
 
   gClock.setTime(0.0);
+  mutalisk::setTextureStreaming(!hasCommandLineOption(L"--preload-textures"));
   gDemo.reset(new TestDemo());
   gDemo->platformSetup(*pd3dDevice, *g_pEffect);
   gDemo->start();
@@ -485,10 +501,13 @@ HRESULT CALLBACK OnResetDevice(IDirect3DDevice9* pd3dDevice, const D3DSURFACE_DE
 // intended to contain actual rendering calls, which should instead be placed in the
 // OnFrameRender callback.
 //--------------------------------------------------------------------------------------
+// the release packs only the Ogg Vorbis file; a working copy may still have the WAV
 void loadMusic()
 {
+  char const* const oggPath = "music/suicidebarbie.ogg";
+  char const* const wavPath = "music/suicidebarbie.wav";
   try {
-    gMusic.load("music/suicidebarbie.wav");
+    gMusic.load((GetFileAttributesA(oggPath) != INVALID_FILE_ATTRIBUTES) ? oggPath : wavPath);
   } catch( std::exception const& error ) {
     std::cerr << error.what() << std::endl;   // the demo still runs, silently
   }
@@ -496,6 +515,7 @@ void loadMusic()
 
 void CALLBACK OnFrameMove( IDirect3DDevice9* pd3dDevice, double fTime, float fElapsedTime, void* pUserContext )
 {
+  mutalisk::updateTextureLoading(*pd3dDevice);
   if (!gIntro.isFinished()) {
     // the first frame after loading reports the whole loading time
     gIntro.advance(min(fElapsedTime, 0.1f));

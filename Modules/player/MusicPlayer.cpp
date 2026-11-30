@@ -2,7 +2,11 @@
 
 #include <fstream>
 #include <stdexcept>
+#include <stdlib.h>
 #include <string.h>
+
+#define STB_VORBIS_HEADER_ONLY
+#include <ThirdParty/stb/stb_vorbis.c>
 
 namespace mutalisk
 {
@@ -21,6 +25,27 @@ namespace
   {
     return !file.read(reinterpret_cast<char*>(&header), sizeof(header)).fail();
   }
+
+  bool hasOggExtension(std::string const& path)
+  {
+    char const extension[] = ".ogg";
+    size_t const length = sizeof(extension) - 1;
+    return path.size() >= length && _stricmp(path.c_str() + path.size() - length, extension) == 0;
+  }
+
+  // 16 bit PCM, as both the decoder and the WAV file give it
+  WAVEFORMATEX pcmFormat(WORD channels, DWORD frequency)
+  {
+    WAVEFORMATEX format;
+    memset(&format, 0, sizeof(format));
+    format.wFormatTag = WAVE_FORMAT_PCM;
+    format.nChannels = channels;
+    format.nSamplesPerSec = frequency;
+    format.wBitsPerSample = 16;
+    format.nBlockAlign = static_cast<WORD>(channels * 2);
+    format.nAvgBytesPerSec = frequency * format.nBlockAlign;
+    return format;
+  }
 }
 
 MusicPlayer::MusicPlayer()
@@ -37,6 +62,30 @@ MusicPlayer::~MusicPlayer()
 }
 
 void MusicPlayer::load(std::string const& path)
+{
+  WAVEFORMATEX format = hasOggExtension(path) ? decodeOgg(path) : readWav(path);
+  mBytesPerSecond = format.nAvgBytesPerSec;
+  mBlockAlign = format.nBlockAlign;
+  if(waveOutOpen(&mDevice, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR)
+    throw std::runtime_error("cannot open an audio output device for: " + path);
+}
+
+// the whole track at once, about 98 MB of samples, as the WAV file holds them
+WAVEFORMATEX MusicPlayer::decodeOgg(std::string const& path)
+{
+  int channels = 0;
+  int frequency = 0;
+  short* samples = 0;
+  int const frames = stb_vorbis_decode_filename(path.c_str(), &channels, &frequency, &samples);
+  if(frames < 0)
+    throw std::runtime_error("cannot read the Ogg Vorbis file: " + path);
+  char const* const bytes = reinterpret_cast<char const*>(samples);
+  mSamples.assign(bytes, bytes + size_t(frames) * channels * sizeof(short));
+  free(samples);
+  return pcmFormat(static_cast<WORD>(channels), static_cast<DWORD>(frequency));
+}
+
+WAVEFORMATEX MusicPlayer::readWav(std::string const& path)
 {
   std::ifstream file(path.c_str(), std::ios::binary);
   ChunkHeader riff;
@@ -66,10 +115,7 @@ void MusicPlayer::load(std::string const& path)
     throw std::runtime_error("only PCM WAV files are supported: " + path);
 
   format.cbSize = 0;
-  mBytesPerSecond = format.nAvgBytesPerSec;
-  mBlockAlign = format.nBlockAlign;
-  if(waveOutOpen(&mDevice, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR)
-    throw std::runtime_error("cannot open an audio output device for: " + path);
+  return format;
 }
 
 void MusicPlayer::play(double fromSeconds)

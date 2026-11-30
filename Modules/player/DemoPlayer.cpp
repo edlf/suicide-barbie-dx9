@@ -68,7 +68,6 @@ BaseDemoPlayer::Scene const& BaseDemoPlayer::load(Scene& scene, std::string cons
   return scene;
 }
 
-#if defined _XBOX
 void BaseDemoPlayer::loadTextures(Scene& scene)
 {
   if(mPhase == ClockPhase)
@@ -101,7 +100,6 @@ void BaseDemoPlayer::applyTexturePlan()
     if(mLoadedScenes[q]->texturesWanted && mLoadedScenes[q]->renderable.get())
       mutalisk::loadTextures(*mLoadedScenes[q]->renderable);
 }
-#endif
 
 void BaseDemoPlayer::restart(Scene const& scene)
 {

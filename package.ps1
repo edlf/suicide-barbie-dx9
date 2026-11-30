@@ -48,7 +48,8 @@ function Build-Demo {
 function Get-RuntimeDataFiles {
   $sceneFiles = Get-ChildItem $dataFolder -Recurse -File | Where-Object { $_.Directory.FullName -match '\\dx9(\\|$)' }
   $introFiles = Get-ChildItem (Join-Path $dataFolder 'intro') -File -Include '*.tga', '*.bin' -Recurse | Where-Object { $_.Directory.Name -eq 'intro' }
-  $music = Get-Item (Join-Path $dataFolder 'music\suicidebarbie.wav')
+  # the Ogg Vorbis file only, which the demo plays when it is there; the WAV is five times its size
+  $music = Get-Item (Join-Path $dataFolder 'music\suicidebarbie.ogg')
   return @($sceneFiles) + @($introFiles) + @($music)
 }
 

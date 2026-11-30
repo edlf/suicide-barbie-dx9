@@ -23,10 +23,8 @@ namespace mutalisk
       std::string                pathPrefix;
       float                  znear;
       float                  zfar;
-#if defined _XBOX
       // whether the load points played by a texture plan leave its textures loaded
       mutable bool           texturesWanted = false;
-#endif
 
       Scene() : startTime(-1.0f), znear(1.0f), zfar(50.0f) {}
     };
@@ -50,7 +48,6 @@ namespace mutalisk
     void clearColor();
 
     Scene const& load(Scene& scene, std::string const& sceneName);
-#if defined _XBOX
     // the textures of a loaded scene, at the load points of the PSP release (TestDemo.cpp);
     // in the ClockPhase they only change the texture plan
     void loadTextures(Scene& scene);
@@ -59,7 +56,6 @@ namespace mutalisk
     // applying it unloads the textures it does not want and loads those it does
     void startTexturePlan();
     void applyTexturePlan();
-#endif
     void draw(Scene const& scene, OnDrawT onDraw, float timeScale = 1.0f);
     void draw(Scene const& scene, float timeScale = 1.0f);
     void pause(Scene const& scene) {

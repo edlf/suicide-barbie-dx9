@@ -14,13 +14,14 @@ namespace mutalisk
 {
 
 // Plays the music from any position and reports how far it got:
-// an uncompressed WAV file on Windows (MusicPlayer.cpp), WMA on the Xbox (xboxMusicPlayer.cpp).
+// Ogg Vorbis or an uncompressed WAV file on Windows (MusicPlayer.cpp), WMA on the Xbox (xboxMusicPlayer.cpp).
 class MusicPlayer
 {
 public:
   MusicPlayer();
   ~MusicPlayer();
 
+  // on Windows the format is told by the extension, .ogg or anything else for WAV;
   // throws std::runtime_error when the file cannot be played
   void load(std::string const& path);
 
@@ -43,6 +44,10 @@ private:
   struct Stream;
   Stream* mStream;
 #else
+  // these fill mSamples and give its format
+  WAVEFORMATEX decodeOgg(std::string const& path);
+  WAVEFORMATEX readWav(std::string const& path);
+
   std::vector<char> mSamples;
   WAVEHDR mBuffer;
   HWAVEOUT mDevice;

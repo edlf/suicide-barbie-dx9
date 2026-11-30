@@ -1,4 +1,4 @@
-#include "dx9Particles.h"
+#include "Particles.h"
 
 #include <algorithm>
 #include <math.h>
@@ -49,17 +49,9 @@ namespace
     mutalisk::data::mesh const& mData;
   };
 
-  IDirect3DDevice9& deviceOf(RenderableMesh const& mesh)
-  {
-    com_ptr<IDirect3DDevice9> device;
-    mesh.mNative->GetDevice(&device);
-    return *device;
-  }
-
   void replaceByBillboards(RenderableMesh& mesh, std::vector<Billboard> const& billboards)
   {
-    if(!billboards.empty())
-      mesh.mBillboards.reset(new BillboardCloud(deviceOf(mesh), billboards));
+    setBillboards(mesh, billboards);
   }
 
   std::vector<unsigned> shuffledOrder(size_t count)
@@ -227,21 +219,17 @@ namespace
   std::vector<D3DXVECTOR3> letterPositions(RenderableMesh const& mesh)
   {
     std::vector<D3DXVECTOR3> positions(mesh.mBillboards->billboards().size());
-    unsigned char const* vertices = 0;
-    mesh.mNative->LockVertexBuffer(D3DLOCK_READONLY, (void**)&vertices);
-    for(size_t q = 0; q < positions.size(); ++q)
-      positions[q] = *reinterpret_cast<D3DXVECTOR3 const*>(vertices + 2 * q * mesh.mBlueprint.vertexStride);
-    mesh.mNative->UnlockVertexBuffer();
+    skinnedPositions(mesh, 2, positions);
     return positions;
   }
 
-  RenderableMesh& meshOfActor(Dx9RenderableScene const& scene, size_t actor)
+  RenderableMesh& meshOfActor(RenderableSceneT const& scene, size_t actor)
   {
     size_t const meshIndex = scene.mBlueprint.actors[actor].meshIndex;
-    return *const_cast<Dx9RenderableScene&>(scene).mResources.meshes[meshIndex].renderable;
+    return *const_cast<RenderableSceneT&>(scene).mResources.meshes[meshIndex].renderable;
   }
 
-  void faceCamera(Dx9RenderableScene const& scene, size_t actor, BillboardCloud& cloud)
+  void faceCamera(RenderableSceneT const& scene, size_t actor, BillboardCloud& cloud)
   {
     D3DXVECTOR3 right;
     D3DXVECTOR3 up;
@@ -249,7 +237,7 @@ namespace
     cloud.orientTowards(right, up);
   }
 
-  std::vector<size_t> billboardActors(Dx9RenderableScene const& scene)
+  std::vector<size_t> billboardActors(RenderableSceneT const& scene)
   {
     std::vector<size_t> actors;
     for(size_t q = 0; q < scene.mBlueprint.actors.size(); ++q)
@@ -261,7 +249,7 @@ namespace
   }
 } // namespace
 
-void prepareSprites(Dx9RenderableScene& scene)
+void prepareSprites(RenderableSceneT& scene)
 {
   for(size_t q = 0; q < scene.mResources.meshes.size(); ++q)
   {
@@ -281,14 +269,14 @@ void prepareSprites(Dx9RenderableScene& scene)
   }
 }
 
-void renderSprites(Dx9RenderableScene const& scene)
+void renderSprites(RenderableSceneT const& scene)
 {
   std::vector<size_t> const actors = billboardActors(scene);
   for(size_t q = 0; q < actors.size(); ++q)
     faceCamera(scene, actors[q], *meshOfActor(scene, actors[q]).mBillboards);
 }
 
-void prepareBalls(Dx9RenderableScene& scene)
+void prepareBalls(RenderableSceneT& scene)
 {
   for(size_t q = 0; q < scene.mResources.meshes.size(); ++q)
   {
@@ -302,7 +290,7 @@ void prepareBalls(Dx9RenderableScene& scene)
   }
 }
 
-void renderBalls(Dx9RenderableScene const& scene)
+void renderBalls(RenderableSceneT const& scene)
 {
   float const delayPerBall = 1.0f / 520.0f;
   float const halfLength = scene.mState.clip->clip_length() * 0.5f;
@@ -331,7 +319,7 @@ void renderBalls(Dx9RenderableScene const& scene)
   }
 }
 
-void prepareChars(Dx9RenderableScene& scene)
+void prepareChars(RenderableSceneT& scene)
 {
   int const lettersPerRow = 4;
   float const letterExtent = 1.0f / lettersPerRow;
@@ -355,7 +343,7 @@ void prepareChars(Dx9RenderableScene& scene)
   }
 }
 
-void renderChars(Dx9RenderableScene const& scene)
+void renderChars(RenderableSceneT const& scene)
 {
   float const letterHalfSize = 0.03f;
   std::vector<size_t> const actors = billboardActors(scene);

@@ -1,9 +1,29 @@
 #include <cmath>
 #include "TestDemo.h"
 
-#include <Modules/player/dx9Particles.h>
+#include <Modules/player/Particles.h>
 
 #define S_FUNC(f) (&SelfT::f)
+
+namespace
+{
+  // a scene's clock started at 0 would read as not started
+  float const FirstFrameDelay = 0.001f;
+}
+
+// Plays the scenes' items from the start up to the time, only starting the scenes' clocks: a scene the
+// viewer jumped into, or back to, continues from where its item started rather than from the jump.
+void TestDemo::jumpTo(float t)
+{
+  restartAllScenes();
+  setPhase(ClockPhase);
+  for(size_t q = 0; q < sceneItems.size() && sceneItems[q].startFrame <= mutalisk::timeToFrame(t); ++q)
+  {
+    setTime(static_cast<float>(sceneItems[q].startFrame) / mutalisk::FramesPerSecond + FirstFrameDelay);
+    (this->*sceneItems[q].func)();
+  }
+  setTime(t);
+}
 
 void TestDemo::updateFrame(float t)
 {
@@ -97,7 +117,7 @@ void TestDemo::drawMirrorFrame(Scene const& scene, unsigned mirrorActorId, unsig
   Mat34 reflection = mirrorReflection(
     scene.renderable->mState.matrices[scene.renderable->mState.actor2XformIndex[mirrorActorId]]);
 
-  IDirect3DDevice9& device = *renderContext.device;
+  auto& device = *renderContext.device;
   device.SetRenderState(D3DRS_STENCILENABLE, TRUE);
   device.SetRenderState(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
   device.SetRenderState(D3DRS_STENCILREF, 1);
@@ -108,10 +128,14 @@ void TestDemo::drawMirrorFrame(Scene const& scene, unsigned mirrorActorId, unsig
   renderContext.znear = scene.znear;
   renderContext.zfar = scene.zfar;
   renderContext.cameraReflection = &reflection;
-  // a reflection reverses the winding of the triangles
+  // a reflection reverses the winding of the triangles; the Xbox effects reverse the culling themselves
+#if !defined _XBOX
   renderContext.defaultEffect->SetInt("nCullMode", D3DCULL_CCW);
+#endif
   mutalisk::render(renderContext, *scene.renderable);
+#if !defined _XBOX
   renderContext.defaultEffect->SetInt("nCullMode", D3DCULL_CW);
+#endif
   renderContext.cameraReflection = 0;
   showAll(scene);
 
@@ -181,6 +205,7 @@ void TestDemo::onStart() {
 
     Item()
   };
+  sceneItems.assign(items, items + sizeof(items) / sizeof(items[0]) - 1);
   timeline.addScript(items);}
 
   // as the PSP release: the demo ends when the music has faded out
@@ -298,6 +323,42 @@ __skipUntilWindow:
     load(scn.endBack,  "suicidebarbie2\\dx9\\suicidebarbie_back2.msk");
     load(scn.end,    "suicidebarbie2\\dx9\\suicidebarbie2.msk");
   }
+
+#if defined _XBOX
+  // As in the PSP release, which had less memory still: the textures are loaded and unloaded at these points.
+  // The scenes themselves stay loaded, the PSP's threaded scene loading and freeing are left out.
+  {Item items[] = {
+    Item(0,     ms(00),    S_FUNC(loadFlower),       Item::Once),
+    Item(23,    ms(15),    S_FUNC(loadSpiral),       Item::Once),
+    Item(40,    ms(71),    S_FUNC(loadTextScene),    Item::Once),
+    Item(44,    ms(00),    S_FUNC(loadPhoneA),       Item::Once),
+    Item(55.5,  ms(00),    S_FUNC(loadPhoneB),       Item::Once),
+
+    Item(69,    ms(64),    S_FUNC(loadText),         Item::Once),
+    Item(85,    ms(18),    S_FUNC(loadDreamPre),     Item::Once),
+
+    Item(92,    ms(18),    S_FUNC(loadDreamA),       Item::Once),
+    Item(115.5, ms(22),    S_FUNC(loadWeaponScenes), Item::Once),
+    Item(123,   ms(90),    S_FUNC(loadDreamB),       Item::Once),
+
+    Item(154.5, ms(13),    S_FUNC(loadWeaponA),      Item::Once),
+    Item(165,   ms(13),    S_FUNC(loadExploScenes),  Item::Once),
+    Item(184,   ms(34),    S_FUNC(loadWeaponB),      Item::Once),
+
+    Item(208,   ms(00),    S_FUNC(loadWindowScenes), Item::Once),
+    Item(226,   ms(00),    S_FUNC(loadWindow),       Item::Once),
+
+    Item(234,   ms(20),    S_FUNC(loadEndScenes),    Item::Once),
+    Item(238,   ms(20),    S_FUNC(loadEnd),          Item::Once),
+
+    Item()
+  };
+  timeline.addScript(items);}
+
+  loadTextures(scn.walk);
+  loadTextures(scn.walkBG);
+  loadTextures(scn.logo);
+#endif
 
   if(timeOffset > 0)
   {
@@ -737,6 +798,7 @@ void TestDemo::endBarbie2()
   ppBloom(0.2f, 114, 200, 160);
 }
 
+#if !defined _XBOX
 void TestDemo::loadExploScenes()
 {
   scn.phone1.renderable->mResources.animCharSet.reset();
@@ -822,8 +884,136 @@ void TestDemo::loadEnd()
   //  scn.expGirl2.renderable->mResources.meshes.resize(0);
 }
 
+#else
+// The load points of the PSP release, their texture loading and unloading as it is there.
+void TestDemo::loadFlower()
+{
+  loadTextures(scn.flower);
+  loadTextures(scn.face);
+}
+
+void TestDemo::loadSpiral()
+{
+  unloadTextures(scn.walk);
+  unloadTextures(scn.walkBG);
+  loadTextures(scn.spiral);
+}
+
+void TestDemo::loadTextScene()
+{
+  unloadTextures(scn.logo);
+}
+
+void TestDemo::loadPhoneA()
+{
+  loadTextures(scn.phone1);
+  loadTextures(scn.phoneTrans);
+}
+
+void TestDemo::loadPhoneB()
+{
+  unloadTextures(scn.flower);
+  unloadTextures(scn.face);
+  loadTextures(scn.phone2);
+  loadTextures(scn.phone3);
+  loadTextures(scn.phone4);
+}
+
+void TestDemo::loadText()
+{
+  unloadTextures(scn.spiral);
+  unloadTextures(scn.phone1);
+  loadTextures(scn.textWalk);
+  loadTextures(scn.textBG);
+  loadTextures(scn.text);
+  loadTextures(scn.jealousy);
+}
+
+void TestDemo::loadDreamPre()
+{
+  unloadTextures(scn.phone2);
+  unloadTextures(scn.phone3);
+  loadTextures(scn.beer1);
+  loadTextures(scn.beer2);
+}
+
+void TestDemo::loadDreamA()
+{
+  unloadTextures(scn.phone4);
+  loadTextures(scn.garlic1);
+  loadTextures(scn.garlic2);
+}
+
+void TestDemo::loadWeaponScenes()
+{
+}
+
+void TestDemo::loadDreamB()
+{
+  unloadTextures(scn.textWalk);
+  unloadTextures(scn.textBG);
+  unloadTextures(scn.text);
+  unloadTextures(scn.jealousy);
+  loadTextures(scn.mix1);
+  loadTextures(scn.mix2);
+  loadTextures(scn.mix3);
+}
+
+void TestDemo::loadWeaponA()
+{
+  unloadTextures(scn.beer1);
+  unloadTextures(scn.beer2);
+  unloadTextures(scn.garlic1);
+  unloadTextures(scn.garlic2);
+  loadTextures(scn.reload);
+  loadTextures(scn.gun);
+  loadTextures(scn.m16);
+}
+
+void TestDemo::loadExploScenes()
+{
+}
+
+void TestDemo::loadWeaponB()
+{
+  unloadTextures(scn.mix1);
+  unloadTextures(scn.mix2);
+  unloadTextures(scn.mix3);
+  loadTextures(scn.bullet1);
+  loadTextures(scn.bullet2);
+  loadTextures(scn.expGirl1BG);
+  loadTextures(scn.expGirl2BG);
+  loadTextures(scn.expGirl1);
+  loadTextures(scn.expGirl2);
+}
+
+void TestDemo::loadWindowScenes()
+{
+}
+
+void TestDemo::loadWindow()
+{
+  unloadTextures(scn.bullet1);
+  unloadTextures(scn.expGirl1BG);
+  unloadTextures(scn.expGirl1);
+  loadTextures(scn.windowBarbie);
+  loadTextures(scn.window);
+}
+
+void TestDemo::loadEndScenes()
+{
+  unloadTextures(scn.bullet2);
+}
+
+void TestDemo::loadEnd()
+{
+  loadTextures(scn.endBack);
+  loadTextures(scn.end);
+}
+#endif
+
 void TestDemo::quitDemo() {
-  ended = true;
+  finished = true;
 }
 
 std::wstring TestDemo::getSceneName() {

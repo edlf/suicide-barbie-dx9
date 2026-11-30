@@ -5,23 +5,10 @@
 #include <d3dx9.h>
 #include <vector>
 #include <Modules/mutalisk/com_ptr.h>
+#include "Billboard.h"
 
 namespace mutalisk
 {
-
-struct Billboard
-{
-  D3DXVECTOR3 center;
-  D3DXVECTOR3 normal;
-  D3DCOLOR color;
-  D3DXVECTOR2 uvTopLeft;
-  D3DXVECTOR2 uvBottomRight;
-  float halfSize;      // zero hides the billboard
-
-  Billboard()
-  : center(0.0f, 0.0f, 0.0f), normal(0.0f, 1.0f, 0.0f), color(0xffffffff)
-  , uvTopLeft(0.0f, 0.0f), uvBottomRight(1.0f, 1.0f), halfSize(0.0f) {}
-};
 
 // Camera facing quads which replace the triangles of a mesh, the PSP drew these as GU sprites.
 class BillboardCloud

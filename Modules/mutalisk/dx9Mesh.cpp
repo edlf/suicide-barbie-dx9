@@ -7,7 +7,11 @@ namespace mutalisk { namespace data
 //
 dx9_mesh::dx9_mesh()
 : fvfVertexDecl(0)
+#if defined _XBOX
+, primitiveType(Dx9TriangleList)
+#else
 , primitiveType(D3DPT_TRIANGLELIST)
+#endif
 , skinInfo(0)
 {
 }

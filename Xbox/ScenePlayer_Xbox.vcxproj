@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The original Xbox build, with RXDK (the XDK on Visual Studio 2022): the v143 compiler with the XDK's headers,
+  its own 2003 C and C++ libraries, and its tools to make the .xbe and the disc image.
+  The demo with the fixed function renderer (Phase 2): XboxMain.cpp, the shared demo code, and the xbox* files beside the dx9* ones.
+  Output: build\xbox\<configuration>\ScenePlayer.iso, which runs in xemu as a DVD.
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32"><Configuration>Debug</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32"><Configuration>Release</Configuration><Platform>Win32</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{5A3E9C71-2B84-4D6F-9E10-7C2B8D4F6A93}</ProjectGuid>
+    <RootNamespace>ScenePlayerXbox</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\'))</RepoRoot>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>NotSet</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <TargetName>ScenePlayer</TargetName>
+    <OutDir>$(RepoRoot)build\xbox\$(Configuration)\</OutDir>
+    <IntDir>$(RepoRoot)build\xbox\obj\$(Configuration)\</IntDir>
+    <!-- Warning: the XDK headers only, with no Visual C++ or Windows SDK headers: the modern C++ library clashes with the XDK's winbase.h -->
+    <IncludePath>$(RXDK_LIBS)include</IncludePath>
+    <ExternalIncludePath>$(RXDK_LIBS)include</ExternalIncludePath>
+    <LibraryPath>$(RXDK_LIBS)lib</LibraryPath>
+    <LibraryWPath />
+    <ReferencePath />
+    <SourcePath />
+    <ExcludePath>$(CommonExcludePath);$(VC_ExecutablePath_x86);$(RXDK_LIBS)lib</ExcludePath>
+    <LinkIncremental>false</LinkIncremental>
+    <GenerateManifest>false</GenerateManifest>
+    <DiscDir>$(OutDir)disc\</DiscDir>
+    <XdkLibSuffix Condition="'$(Configuration)'=='Debug'">d</XdkLibSuffix>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <!-- compat: C99 headers the XDK lacks -->
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)compat;$(RepoRoot);$(RepoRoot)zlib;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- WIN32 is left undefined, so the shared code takes its _XBOX branches -->
+      <PreprocessorDefinitions>XBOX;_XBOX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='Debug'">_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='Release'">NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <Optimization Condition="'$(Configuration)'=='Debug'">Disabled</Optimization>
+      <Optimization Condition="'$(Configuration)'=='Release'">MaxSpeed</Optimization>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Debug'">MultiThreadedDebug</RuntimeLibrary>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreaded</RuntimeLibrary>
+      <WarningLevel>Level3</WarningLevel>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <!-- C++14 keeps std::auto_ptr; the XDK's library is the 2003 one in any case -->
+      <LanguageStandard>stdcpp14</LanguageStandard>
+      <ConformanceMode>false</ConformanceMode>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+      <ControlFlowGuard>false</ControlFlowGuard>
+      <SDLCheck>false</SDLCheck>
+      <SupportJustMyCode>false</SupportJustMyCode>
+      <EnableEnhancedInstructionSet>StreamingSIMDExtensions</EnableEnhancedInstructionSet>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <!-- the XDK's runtime has no thread-safe statics and no sized delete; see Xbox\XboxRuntime.cpp for exceptions -->
+      <AdditionalOptions>/Zc:threadSafeInit- /Zc:sizedDealloc- %(AdditionalOptions)</AdditionalOptions>
+      <DisableSpecificWarnings>4996;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+      <ForcedIncludeFiles>$(MSBuildThisFileDirectory)compat\XboxCompat.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <GenerateMapFile>true</GenerateMapFile>
+      <IgnoreAllDefaultLibraries>true</IgnoreAllDefaultLibraries>
+      <AdditionalDependencies>xboxkrnl.lib;xapilib$(XdkLibSuffix).lib;d3d8$(XdkLibSuffix).lib;d3dx8$(XdkLibSuffix).lib;xgraphics$(XdkLibSuffix).lib;dsound$(XdkLibSuffix).lib;libcmt$(XdkLibSuffix).lib;libcpmt$(XdkLibSuffix).lib</AdditionalDependencies>
+      <FixedBaseAddress>false</FixedBaseAddress>
+      <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
+      <EnableCOMDATFolding Condition="'$(Configuration)'=='Release'">true</EnableCOMDATFolding>
+      <OptimizeReferences Condition="'$(Configuration)'=='Release'">true</OptimizeReferences>
+      <AdditionalOptions>/ignore:4254 %(AdditionalOptions)</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="DebugText.cpp" />
+    <ClCompile Include="DiscCache.cpp" />
+    <ClCompile Include="XboxMain.cpp" />
+    <ClCompile Include="XboxMenu.cpp" />
+    <ClCompile Include="XboxRuntime.cpp" />
+    <ClCompile Include="$(RepoRoot)Blinky.cpp" />
+    <ClCompile Include="$(RepoRoot)Intro.cpp" />
+    <ClCompile Include="$(RepoRoot)xboxIntro.cpp" />
+    <ClCompile Include="$(RepoRoot)TestDemo.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\effects\BaseEffect.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\effects\Library.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\effects\xboxCommonEffectImpl.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\effects\xboxEffects.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\mutalisk\xboxHelpers.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\player\DemoPlayer.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\player\Particles.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\player\xboxBillboardCloud.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\player\xboxScreenEffects.cpp" />
+    <ClCompile Include="$(RepoRoot)Base\Math\Lin.cpp" />
+    <ClCompile Include="$(RepoRoot)Base\Math\Quat.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\mutalisk\dx9Mesh.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\mutalisk\mesh.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\mutalisk\scene.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\mutalisk\shader.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\mutant\binary_compressed_input.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\mutant\binary_io_xbox.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\mutant\reader.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\mutant\type_names.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\player\Animators.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\player\DemoClock.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\player\ScenePlayer.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\player\Transform.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\player\xboxMusicPlayer.cpp" />
+    <ClCompile Include="$(RepoRoot)Modules\player\xboxScenePlayer.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ZlibSource Include="$(RepoRoot)zlib\adler32.c;$(RepoRoot)zlib\compress.c;$(RepoRoot)zlib\crc32.c;$(RepoRoot)zlib\deflate.c;$(RepoRoot)zlib\infblock.c;$(RepoRoot)zlib\infcodes.c;$(RepoRoot)zlib\inffast.c;$(RepoRoot)zlib\inflate.c;$(RepoRoot)zlib\inftrees.c;$(RepoRoot)zlib\infutil.c;$(RepoRoot)zlib\trees.c;$(RepoRoot)zlib\uncompr.c;$(RepoRoot)zlib\zutil.c" />
+    <ClCompile Include="@(ZlibSource)">
+      <CompileAs>CompileAsC</CompileAs>
+      <WarningLevel>Level1</WarningLevel>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="$(RepoRoot)Modules\mutalisk\xboxPlatform.h" />
+    <ClInclude Include="$(RepoRoot)Modules\player\xboxScenePlayer.h" />
+    <ClInclude Include="DebugText.h" />
+    <ClInclude Include="DiscCache.h" />
+    <ClInclude Include="XboxMenu.h" />
+    <ClInclude Include="compat\stdint.h" />
+    <ClInclude Include="compat\XboxCompat.h" />
+    <ClInclude Include="$(RepoRoot)Modules\effects\xboxPlatform.h" />
+    <ClInclude Include="$(RepoRoot)Modules\effects\xboxCommonEffectImpl.h" />
+    <ClInclude Include="$(RepoRoot)Modules\mutalisk\xboxHelpers.h" />
+    <ClInclude Include="$(RepoRoot)Modules\player\xboxPlatform.h" />
+    <ClInclude Include="$(RepoRoot)Modules\player\xboxBillboardCloud.h" />
+    <ClInclude Include="$(RepoRoot)Modules\player\xboxScreenArea.h" />
+    <ClInclude Include="$(RepoRoot)Modules\player\xboxScreenEffects.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+
+  <Target Name="CheckRxdk" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(RXDK_LIBS)' == '' Or !Exists('$(RXDK_LIBS)')" Text="RXDK is not installed: RXDK_LIBS must point to its xbox folder." />
+  </Target>
+
+  <!-- the .xbe, the data it loads packed into assets.zip, and the disc image: the disc holds only the two -->
+  <Target Name="MakeXboxImage" AfterTargets="Build">
+    <PropertyGroup>
+      <AssetDir>$(OutDir)assets\</AssetDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <!-- the scenes; their textures are bundled below -->
+      <SceneData Include="$(RepoRoot)BarbieData\**\dx9\*.msk;$(RepoRoot)BarbieData\**\dx9\*.man;$(RepoRoot)BarbieData\**\dx9\*.msh" />
+      <IntroData Include="$(RepoRoot)BarbieData\intro\*.tga;$(RepoRoot)BarbieData\intro\*.bin" />
+      <!-- anything else in the disc folder, as the loose data of earlier builds -->
+      <StaleDisc Include="$(DiscDir)**\*" Exclude="$(DiscDir)default.xbe;$(DiscDir)assets.zip" />
+    </ItemGroup>
+    <Exec Command="&quot;$(RXDK_LIBS)bin\patchSubsystem.exe&quot; -i=&quot;$(OutDir)$(TargetName).exe&quot; -s=0x000E" />
+    <Delete Files="@(StaleDisc)" />
+    <RemoveDir Directories="@(StaleDisc->'%(RootDir)%(Directory)')" Condition="'@(StaleDisc)' != ''" />
+    <MakeDir Directories="$(DiscDir)" />
+    <Exec Command="&quot;$(RXDK_LIBS)bin\imagebld.exe&quot; /in:&quot;$(OutDir)$(TargetName).exe&quot; /out:&quot;$(DiscDir)default.xbe&quot; /nologo /stack:65536 /debug /nolibwarn" />
+    <Copy SourceFiles="@(SceneData)" DestinationFiles="@(SceneData->'$(AssetDir)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(IntroData)" DestinationFolder="$(AssetDir)intro" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(RepoRoot)BarbieData\music\suicidebarbie.wma" DestinationFolder="$(AssetDir)music" SkipUnchangedFiles="true" />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)BuildTextureBundles.ps1&quot; -DataRoot &quot;$(RepoRoot)BarbieData&quot; -OutDir &quot;$(AssetDir.TrimEnd('\'))&quot; -WorkDir &quot;$(RepoRoot)build\xbox\textures&quot; -Bundler &quot;$(RXDK_LIBS)bin\bundler.exe&quot;" />
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)PackAssets.ps1&quot; -AssetDir &quot;$(AssetDir.TrimEnd('\'))&quot; -Zip &quot;$(DiscDir)assets.zip&quot;" />
+    <Delete Files="$(OutDir)$(TargetName).iso" />
+    <Exec Command="&quot;$(RXDK_LIBS)bin\xdvdfs.exe&quot; pack &quot;$(DiscDir.TrimEnd('\'))&quot; &quot;$(OutDir)$(TargetName).iso&quot;" />
+    <Message Importance="high" Text="Xbox disc image: $(OutDir)$(TargetName).iso" />
+  </Target>
+</Project>

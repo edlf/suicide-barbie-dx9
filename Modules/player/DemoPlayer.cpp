@@ -1,8 +1,10 @@
 #include "DemoPlayer.h"
 
+#include <algorithm>
+
 #include "Timeline.h"
 #include "ScenePlayer.h"
-#include "dx9ScenePlayer.h"
+#include "platform.h"
 
 using namespace mutalisk;
 namespace
@@ -28,6 +30,14 @@ namespace
   }
 }
 
+#if defined _XBOX
+void BaseDemoPlayer::platformSetup(IDirect3DDevice8& device)
+{
+  renderContext.device = &device;
+  D3DXMatrixIdentity(&renderContext.viewProjMatrix);
+  D3DXMatrixIdentity(&renderContext.projMatrix);
+}
+#else
 void BaseDemoPlayer::platformSetup(IDirect3DDevice9& device, ID3DXEffect& defaultEffect)
 {
   renderContext.device = &device;
@@ -35,6 +45,7 @@ void BaseDemoPlayer::platformSetup(IDirect3DDevice9& device, ID3DXEffect& defaul
   D3DXMatrixIdentity(&renderContext.viewProjMatrix);
   D3DXMatrixIdentity(&renderContext.projMatrix);
 }
+#endif
 
 BaseDemoPlayer::Scene const& BaseDemoPlayer::load(Scene& scene, std::string const& sceneName)
 {
@@ -49,12 +60,43 @@ BaseDemoPlayer::Scene const& BaseDemoPlayer::load(Scene& scene, std::string cons
   scene.startTime = -1.0f;
   scene.znear = 1.0f;
   scene.zfar = 50.0f;
+  ++mScenesLoaded;
+  if(std::find(mLoadedScenes.begin(), mLoadedScenes.end(), &scene) == mLoadedScenes.end())
+    mLoadedScenes.push_back(&scene);
+  if(onSceneLoaded)
+    onSceneLoaded(onSceneLoadedContext, mScenesLoaded);
   return scene;
 }
+
+#if defined _XBOX
+void BaseDemoPlayer::loadTextures(Scene& scene)
+{
+  if(scene.renderable.get())
+    mutalisk::loadTextures(*scene.renderable);
+}
+
+void BaseDemoPlayer::unloadTextures(Scene& scene)
+{
+  if(scene.renderable.get())
+    mutalisk::unloadTextures(*scene.renderable);
+}
+#endif
 
 void BaseDemoPlayer::restart(Scene const& scene)
 {
   scene.startTime = -1.0f;
+}
+
+void BaseDemoPlayer::restartAllScenes()
+{
+  for(size_t q = 0; q < mLoadedScenes.size(); ++q)
+    restart(*mLoadedScenes[q]);
+}
+
+void BaseDemoPlayer::startClock(Scene const& scene)
+{
+  if(scene.startTime <= 0.0f)
+    scene.startTime = time();
 }
 
 void BaseDemoPlayer::processJobQueue()
@@ -115,14 +157,16 @@ unsigned gRenderJobIndex = 0;
 
 void BaseDemoPlayer::draw(Scene const& scene, OnDrawT onDraw, float timeScale)
 {
-  if(!scene.renderable)
+  if(!scene.renderable.get())
     return;
 
-  if(mPhase == UpdatePhase)
+  if(mPhase == ClockPhase)
   {
-    if(scene.startTime <= 0.0f)
-      scene.startTime = time();
-
+    startClock(scene);
+  }
+  else if(mPhase == UpdatePhase)
+  {
+    startClock(scene);
     mutalisk::update(*scene.renderable, (time() - scene.startTime) * timeScale);
     mutalisk::process(*scene.renderable);
     renderContext.znear = scene.znear;

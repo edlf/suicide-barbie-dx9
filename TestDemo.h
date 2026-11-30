@@ -1,7 +1,7 @@
 #ifndef TEST_DEMO_H_
 #define TEST_DEMO_H_
 
-#include "cfg.h"
+#include <Modules/player/cfg.h>
 
 #include <Modules/player/Timeline.h>
 #include <Modules/player/DemoPlayer.h>
@@ -59,17 +59,23 @@ class TestDemo : public mutalisk::BaseDemoPlayer
 
   Scenes              scn;
   TimelineT           timeline;
+  // the scenes' items of the timeline, replayed by jumpTo()
+  std::vector<Item>   sceneItems;
   float               timeOffset;
-  bool                ended;
+  bool                finished;
 
   unsigned            phone2MirrorActorId;
   unsigned            phone2ReflectorActorId;
 
 public:
-  TestDemo() : timeOffset(0), ended(false) {}
+  TestDemo() : timeOffset(0), finished(false) {}
+  // the scenes start() loads, for a loading bar
+  static unsigned sceneCount() { return sizeof(Scenes) / sizeof(Scene); }
+  // past the end of the demo, as quitDemo() marks it
+  bool isFinished() const { return finished; }
+  // after the time was changed by the viewer: the scenes continue as if the demo had played up to it
+  void jumpTo(float t);
   void updateFrame(float t);
-  // the timeline reached the end of the demo
-  bool hasEnded() const { return ended; }
   void renderFrame();
   void drawMirrorFrame(Scene const& scene, unsigned mirrorActorId, unsigned reflectedActorId);
   std::wstring getSceneName();

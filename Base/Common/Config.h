@@ -2,7 +2,9 @@
 #ifndef NEWAGE_BASE_COMMON_CONFIG_H
 #define NEWAGE_BASE_COMMON_CONFIG_H
 
-#if defined(WIN32)
+#if defined(_XBOX)
+#include <xtl.h>
+#elif defined(WIN32)
 #include <windows.h>
 #endif
 

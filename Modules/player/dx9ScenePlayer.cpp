@@ -186,6 +186,24 @@ std::auto_ptr<RenderableMesh> prepare(RenderContext& rc, mutalisk::data::mesh co
   return mesh;
 }
 
+void setBillboards(RenderableMesh& mesh, std::vector<Billboard> const& billboards)
+{
+  if(billboards.empty())
+    return;
+  com_ptr<IDirect3DDevice9> device;
+  mesh.mNative->GetDevice(&device);
+  mesh.mBillboards.reset(new BillboardCloud(*device, billboards));
+}
+
+void skinnedPositions(RenderableMesh const& mesh, size_t step, std::vector<D3DXVECTOR3>& positions)
+{
+  unsigned char const* vertices = 0;
+  mesh.mNative->LockVertexBuffer(D3DLOCK_READONLY, (void**)&vertices);
+  for(size_t q = 0; q < positions.size(); ++q)
+    positions[q] = *reinterpret_cast<D3DXVECTOR3 const*>(vertices + step * q * mesh.mBlueprint.vertexStride);
+  mesh.mNative->UnlockVertexBuffer();
+}
+
 namespace {
   void toNative(D3DXMATRIX& worldMatrix, CTransform::t_matrix const& src, bool swap = true)
   {

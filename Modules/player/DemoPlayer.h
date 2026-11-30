@@ -13,7 +13,12 @@ namespace mutalisk
     struct Scene
     {
       std::auto_ptr<mutalisk::data::scene>  blueprint;
+#if defined _XBOX
+      // the XDK's 2003 C++ library has no unique_ptr
+      mutable std::auto_ptr<RenderableSceneT>  renderable;
+#else
       mutable std::unique_ptr<RenderableSceneT>  renderable;
+#endif
       mutable float              startTime;
       std::string                pathPrefix;
       float                  znear;
@@ -41,12 +46,18 @@ namespace mutalisk
     void clearColor();
 
     Scene const& load(Scene& scene, std::string const& sceneName);
+#if defined _XBOX
+    // the textures of a loaded scene, at the load points of the PSP release (TestDemo.cpp)
+    void loadTextures(Scene& scene);
+    void unloadTextures(Scene& scene);
+#endif
     void draw(Scene const& scene, OnDrawT onDraw, float timeScale = 1.0f);
     void draw(Scene const& scene, float timeScale = 1.0f);
     void pause(Scene const& scene) {
         (void) scene;
     }
     void restart(Scene const& scene);
+    void restartAllScenes();
     float sceneTime(Scene const& scene);
 
     void ppBloom(float strength, unsigned threshold = 0, unsigned srcModifier = 0, unsigned dstModifier = 255, unsigned quality = 3);
@@ -59,11 +70,16 @@ namespace mutalisk
 
   public:
     // system interface
-    enum nPhase { UpdatePhase, RenderPhase };
+    // ClockPhase only starts the clocks of the scenes drawn, for replaying the script up to a time after a jump
+    enum nPhase { UpdatePhase, RenderPhase, ClockPhase };
     void setPhase(nPhase phase);
     void setTime(float t);
     void setPath(std::string const& pathPrefix);
+#if defined _XBOX
+    void platformSetup(IDirect3DDevice8& device);
+#else
     void platformSetup(IDirect3DDevice9& device, ID3DXEffect& defaultEffect);
+#endif
     void start() { onStart(); }
     void processJobQueue();
 
@@ -96,6 +112,16 @@ namespace mutalisk
     };
     std::vector<Job>
             mJobQueue;*/
+
+  public:
+    // called after each scene is loaded, with the number loaded so far: for a loading bar
+    void (*onSceneLoaded)(void* context, unsigned loaded) = 0;
+    void* onSceneLoadedContext = 0;
+  private:
+    void startClock(Scene const& scene);
+
+    unsigned mScenesLoaded = 0;
+    std::vector<Scene const*> mLoadedScenes;
 
 #if defined(MUTALISK_PSP)          //  texture streaming
   public:

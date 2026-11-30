@@ -85,6 +85,11 @@ void process(Dx9RenderableScene& scene);
 void screenAxes(Dx9RenderableScene const& scene, size_t actor, D3DXVECTOR3& right, D3DXVECTOR3& up);
 void render(RenderContext& rc, Dx9RenderableScene const& scene, int maxActors = -1);
 
+// for Particles.cpp: replaces the mesh by camera facing quads
+void setBillboards(RenderableMesh& mesh, std::vector<Billboard> const& billboards);
+// for Particles.cpp: the current, skinned positions of every step-th vertex
+void skinnedPositions(RenderableMesh const& mesh, size_t step, std::vector<D3DXVECTOR3>& positions);
+
 } // namespace mutalisk
 
 #endif // NEWAGE_DX9_SCENEPLAYER_H_

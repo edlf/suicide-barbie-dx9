@@ -38,6 +38,7 @@
 #include "DemoParts.h"
 #include "Blinky.h"
 #include "Intro.h"
+#include "D3DLeakCheck.h"
 #include <Modules/player/MusicPlayer.h>
 #include <Modules/player/DemoClock.h>
 #include <Modules/player/dx9ScreenEffects.h>
@@ -91,6 +92,11 @@ namespace {
 // Global variables
 ID3DXFont*              g_pFont = NULL;         // Font for drawing text
 ID3DXSprite*            g_pSprite = NULL;       // Sprite for batching draw text calls
+#if D3D_LEAK_CHECK
+// everything created in OnCreateDevice must be gone after OnDestroyDevice, and likewise for OnResetDevice and OnLostDevice
+leakcheck::DeviceBalance gCreateBalance("OnCreateDevice/OnDestroyDevice");
+leakcheck::DeviceBalance gResetBalance("OnResetDevice/OnLostDevice");
+#endif
 ID3DXEffect*            g_pEffect = NULL;       // D3DX effect interface
 CDXUTDialogResourceManager g_DialogResourceManager;
 CD3DSettingsDlg         g_SettingsDlg;
@@ -115,7 +121,6 @@ mutalisk::DemoClock gClock(gMusic);
 //--------------------------------------------------------------------------------------
 enum {
   IDC_TOGGLEFULLSCREEN,
-  IDC_TOGGLEREF,
   IDC_CHANGEDEVICE,
   IDC_PAUSE,
   IDC_RESTART,
@@ -152,10 +157,9 @@ void    updateHUD();
 //--------------------------------------------------------------------------------------
 INT WINAPI WinMain( HINSTANCE, HINSTANCE, LPSTR cmdLine, int )
 {
-  RedirectIOToConsole();
-
-  // Enable run-time memory check for debug builds.
+  // Enable run-time memory check for debug builds. Only they show the console window with the messages.
 #if defined(DEBUG) | defined(_DEBUG)
+  RedirectIOToConsole();
   _CrtSetDbgFlag( _CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF );
 #endif
 
@@ -219,7 +223,6 @@ void InitApp()
   int iY = 10;
   g_HUD.AddButton(IDC_TOGGLEFULLSCREEN, L"Toggle full screen", 35, iY, 125, 22);
   g_HUD.AddButton(IDC_CHANGEDEVICE, L"Change device (F2)", 35, iY += 24, 125, 22, VK_F2);
-  g_HUD.AddButton(IDC_TOGGLEREF, L"Toggle SW rendering (F3)", 35, iY += 24, 125, 22);
 
   // the demo
   g_HUD.AddButton(IDC_PAUSE, L"Pause (Space)", 35, iY += 34, 125, 22);
@@ -355,10 +358,13 @@ bool CALLBACK ModifyDeviceSettings( DXUTDeviceSettings* pDeviceSettings, const D
 // resources need to be reloaded whenever the device is destroyed. Resources created
 // here should be released in the OnDestroyDevice callback.
 //--------------------------------------------------------------------------------------
-HRESULT CALLBACK OnCreateDevice( IDirect3DDevice9* pd3dDevice, const D3DSURFACE_DESC* pBackBufferSurfaceDesc, void* pUserContext )
+static HRESULT CreateDeviceObjects( IDirect3DDevice9* pd3dDevice )
 {
   HRESULT hr;
 
+#if D3D_LEAK_CHECK
+  gCreateBalance.mark(pd3dDevice);
+#endif
   V_RETURN( g_DialogResourceManager.OnCreateDevice( pd3dDevice ) );
   V_RETURN( g_SettingsDlg.OnCreateDevice( pd3dDevice ) );
   // Initialize the font
@@ -438,6 +444,16 @@ HRESULT CALLBACK OnCreateDevice( IDirect3DDevice9* pd3dDevice, const D3DSURFACE_
   return S_OK;
 }
 
+// Warning: DXUT calls OnDestroyDevice only after a successful OnCreateDevice, so a failure
+// (missing data files, for example) must release what was created before it.
+HRESULT CALLBACK OnCreateDevice( IDirect3DDevice9* pd3dDevice, const D3DSURFACE_DESC* pBackBufferSurfaceDesc, void* pUserContext )
+{
+  HRESULT const hr = CreateDeviceObjects( pd3dDevice );
+  if( FAILED(hr) )
+    OnDestroyDevice( pUserContext );
+  return hr;
+}
+
 //--------------------------------------------------------------------------------------
 // This function loads the mesh and ensures the mesh has normals; it also optimizes the
 // mesh for the graphics card's vertex cache, which improves performance by organizing
@@ -495,10 +511,13 @@ HRESULT LoadMesh( IDirect3DDevice9* pd3dDevice, WCHAR* strFileName, ID3DXMesh** 
 // the device is lost. Resources created here should be released in the OnLostDevice
 // callback.
 //--------------------------------------------------------------------------------------
-HRESULT CALLBACK OnResetDevice(IDirect3DDevice9* pd3dDevice, const D3DSURFACE_DESC* pBackBufferSurfaceDesc, void* pUserContext)
+static HRESULT ResetDeviceObjects(IDirect3DDevice9* pd3dDevice, const D3DSURFACE_DESC* pBackBufferSurfaceDesc)
 {
   HRESULT hr;
 
+#if D3D_LEAK_CHECK
+  gResetBalance.mark(pd3dDevice);
+#endif
   V_RETURN(g_DialogResourceManager.OnResetDevice());
   V_RETURN(g_SettingsDlg.OnResetDevice());
   V_RETURN(gScreenEffects.onResetDevice());
@@ -518,6 +537,15 @@ HRESULT CALLBACK OnResetDevice(IDirect3DDevice9* pd3dDevice, const D3DSURFACE_DE
   g_HUD.SetSize(170, 240);
 
   return S_OK;
+}
+
+// Warning: likewise DXUT calls OnLostDevice only after a successful OnResetDevice.
+HRESULT CALLBACK OnResetDevice(IDirect3DDevice9* pd3dDevice, const D3DSURFACE_DESC* pBackBufferSurfaceDesc, void* pUserContext)
+{
+  HRESULT const hr = ResetDeviceObjects( pd3dDevice, pBackBufferSurfaceDesc );
+  if( FAILED(hr) )
+    OnLostDevice( pUserContext );
+  return hr;
 }
 
 
@@ -770,9 +798,6 @@ void CALLBACK OnGUIEvent( UINT nEvent, int nControlID, CDXUTControl* pControl, v
   case IDC_TOGGLEFULLSCREEN:
     DXUTToggleFullScreen();
     break;
-  case IDC_TOGGLEREF:
-    DXUTToggleREF();
-    break;
   case IDC_CHANGEDEVICE:
     g_SettingsDlg.SetActive( !g_SettingsDlg.IsActive() );
     break;
@@ -816,7 +841,11 @@ void CALLBACK OnLostDevice( void* pUserContext ) {
   if( g_pEffect ) {
     g_pEffect->OnLostDevice();
   }
-  g_pSprite->OnLostDevice();
+  // created again by every OnResetDevice
+  D3D_RELEASE_CHECKED(g_pSprite);
+#if D3D_LEAK_CHECK
+  gResetBalance.check(DXUTGetD3DDevice());
+#endif
 }
 
 
@@ -833,7 +862,10 @@ void CALLBACK OnDestroyDevice( void* pUserContext ) {
   gMusic.stop();
   g_DialogResourceManager.OnDestroyDevice();
   g_SettingsDlg.OnDestroyDevice();
-  SAFE_RELEASE(g_pEffect);
-  SAFE_RELEASE(g_pFont);
-  SAFE_RELEASE(g_pSprite);
+  D3D_RELEASE_CHECKED(g_pEffect);
+  D3D_RELEASE_CHECKED(g_pFont);
+  D3D_RELEASE_CHECKED(g_pSprite);
+#if D3D_LEAK_CHECK
+  gCreateBalance.check(DXUTGetD3DDevice());
+#endif
 }

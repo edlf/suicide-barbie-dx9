@@ -210,11 +210,10 @@ HRESULT CD3DEnumeration::EnumerateDevices( CD3DEnumAdapterInfo* pAdapterInfo, CG
 {
     HRESULT hr;
 
+    // only the hardware device: the demo offers no software rendering, which would be far too slow to play
     const D3DDEVTYPE devTypeArray[] = 
     { 
-        D3DDEVTYPE_HAL, 
-        D3DDEVTYPE_SW, 
-        D3DDEVTYPE_REF 
+        D3DDEVTYPE_HAL
     };
     const UINT devTypeArrayCount = sizeof(devTypeArray) / sizeof(devTypeArray[0]);
 

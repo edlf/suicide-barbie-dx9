@@ -1,4 +1,5 @@
 #include "Intro.h"
+#include "D3DLeakCheck.h"
 
 #include <stdexcept>
 
@@ -26,6 +27,10 @@ namespace
     texture->GetSurfaceLevel(0, &surface);
     return surface;
   }
+
+  // held only between beginRender() and endRender()
+  com_ptr<IDirect3DSurface9> gBackBuffer;
+  com_ptr<IDirect3DSurface9> gDepthBuffer;
 }
 
 Intro::Texture Intro::loadImage(std::string const& path) const
@@ -74,6 +79,13 @@ HRESULT Intro::onResetDevice()
 
 void Intro::onLostDevice()
 {
+  // a held back buffer makes the device reset fail and keeps the device alive
+#if D3D_LEAK_CHECK
+  if(gBackBuffer || gDepthBuffer)
+    leakcheck::report("[D3D leak] the intro still holds the back or depth buffer: beginRender() without endRender()\n");
+#endif
+  gBackBuffer = 0;
+  gDepthBuffer = 0;
   mBuffers[0] = 0;
   mBuffers[1] = 0;
   mSavedState = 0;
@@ -86,12 +98,6 @@ void Intro::onDestroyDevice()
     mImages[image] = 0;
   mWideFrames.clear();
   mNarrowFrames.clear();
-}
-
-namespace
-{
-  com_ptr<IDirect3DSurface9> gBackBuffer;
-  com_ptr<IDirect3DSurface9> gDepthBuffer;
 }
 
 void Intro::beginRender()

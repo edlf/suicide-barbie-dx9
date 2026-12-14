@@ -435,7 +435,6 @@ void DXUTSetCallbackMsgProc( LPDXUTCALLBACKMSGPROC pCallbackMsgProc, void* pUser
 //          -windowed               forces app to start windowed
 //          -fullscreen             forces app to start full screen
 //          -forcehal               forces app to use HAL (fails if HAL doesn't exist)
-//          -forceref               forces app to use REF (fails if REF doesn't exist)
 //          -forcepurehwvp          forces app to use pure HWVP (fails if device doesn't support it)
 //          -forcehwvp              forces app to use HWVP (fails if device doesn't support it)
 //          -forceswvp              forces app to use SWVP
@@ -582,11 +581,6 @@ void DXUTParseCommandLine()
         continue;
       }
 
-      if( DXUTIsNextArg( strCmdLine, L"forceref" ) )
-      {
-        GetDXUTState().SetOverrideForceREF( true );
-        continue;
-      }
 
       if( DXUTIsNextArg( strCmdLine, L"forcepurehwvp" ) )
       {
@@ -4380,14 +4374,6 @@ LRESULT CALLBACK DXUTStaticWndProc( HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
       {
         switch( wParam )
         {
-        case VK_F3:
-          {
-            DXUTPause( true, true );
-            DXUTToggleREF();
-            DXUTPause( false, false );
-            break;
-          }
-
         case VK_F8:
           {
             bool bWireFrame = GetDXUTState().GetWireframeMode();
@@ -4540,7 +4526,9 @@ void DXUTCleanup3DEnvironment( bool bReleaseSettings )
     {
       if( pd3dDevice->Release() > 0 )
       {
+#if defined(DEBUG) || defined(_DEBUG)
         DXUTDisplayErrorMessage( DXUTERR_NONZEROREFCOUNT );
+#endif
         DXUT_ERR( L"DXUTCleanup3DEnvironment", DXUTERR_NONZEROREFCOUNT );
       }
     }
@@ -4819,7 +4807,7 @@ void DXUTDisplayErrorMessage( HRESULT hr )
   {
   case DXUTERR_NODIRECT3D:             nExitCode = 2; StringCchCopy( strBuffer, 512, L"Could not initialize Direct3D. You may want to check that the latest version of DirectX is correctly installed on your system.  Also make sure that this program was compiled with header files that match the installed DirectX DLLs." ); break;
   case DXUTERR_INCORRECTVERSION:       nExitCode = 10; StringCchCopy( strBuffer, 512, L"Incorrect version of Direct3D and/or D3DX." ); break;
-  case DXUTERR_MEDIANOTFOUND:          nExitCode = 4; StringCchCopy( strBuffer, 512, L"Could not find required media. Ensure that the DirectX SDK is correctly installed." ); break;
+  case DXUTERR_MEDIANOTFOUND:          nExitCode = 4; StringCchCopy( strBuffer, 512, L"Could not find the data files of the demo. Run it from the folder it was unpacked to: the shader files (.fx) and the data folders, such as intro and music, must be beside the program." ); break;
   case DXUTERR_NONZEROREFCOUNT:        nExitCode = 5; StringCchCopy( strBuffer, 512, L"The D3D device has a non-zero reference count, meaning some objects were not released." ); break;
   case DXUTERR_CREATINGDEVICE:         nExitCode = 6; StringCchCopy( strBuffer, 512, L"Failed creating the Direct3D device." ); break;
   case DXUTERR_RESETTINGDEVICE:        nExitCode = 7; StringCchCopy( strBuffer, 512, L"Failed resetting the Direct3D device." ); break;
@@ -4861,7 +4849,7 @@ HRESULT WINAPI DXUTTrace( const CHAR* strFile, DWORD dwLine, HRESULT hr,
 
   std::cerr << strFile << ":" << dwLine << " " << strMsg << std::endl;
 
-  return 0;
+  return hr;
 }
 
 

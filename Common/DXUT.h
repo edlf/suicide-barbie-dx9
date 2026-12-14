@@ -159,6 +159,8 @@ void    DXUTSetConstantFrameTime( bool bConstantFrameTime, float fTimePerFrame =
 HRESULT DXUTSetTimer( LPDXUTCALLBACKTIMER pCallbackTimer, float fTimeoutInSecs = 1.0f, UINT* pnIDEvent = NULL, void* pCallbackUserContext = NULL );
 HRESULT DXUTKillTimer( UINT nIDEvent );
 HRESULT DXUTToggleFullScreen();
+// The back buffer size of windowed mode when the device starts full screen: used by Alt + Enter and -windowed
+void    DXUTSetWindowedSize( UINT nWidth, UINT nHeight );
 HRESULT DXUTToggleREF();
 void    DXUTPause( bool bPauseTime, bool bPauseRendering );
 void    DXUTResetFrameworkState();

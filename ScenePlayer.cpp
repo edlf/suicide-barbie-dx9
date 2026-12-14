@@ -114,7 +114,7 @@ D3DXMATRIXA16 g_mCenterWorld;
 // GUI
 bool g_bEnablePreshader;
 bool g_bShowHelp = false;
-bool g_bShowOverlay = true;   // the text and the buttons, Tab hides them
+bool g_bShowOverlay = false;  // the text and the buttons, Tab shows them
 
 // Demo
 std::auto_ptr<TestDemo> gDemo;
@@ -199,12 +199,14 @@ INT WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR cmdLine, int)
     DXUTInit(true, true, true); // Parse the command line, handle the default hotkeys, and show msgboxes
     DXUTCreateWindow(L"Suicide Barbie");
 
-    float const screenScaler = 3;
+    // full screen at the desktop resolution; the window, after Alt + Enter or with -windowed, is three times the PSP screen
+    unsigned const screenScaler = 3;
+    DXUTSetWindowedSize(480 * screenScaler, 272 * screenScaler);
 
     DXUTCreateDevice(D3DADAPTER_DEFAULT,
-                     true,
-                     (int)(480 * screenScaler),
-                     (int)(272 * screenScaler),
+                     false,
+                     0,
+                     0,
                      (LPDXUTCALLBACKISDEVICEACCEPTABLE)IsDeviceAcceptable,
                      (LPDXUTCALLBACKMODIFYDEVICESETTINGS)ModifyDeviceSettings);
 
@@ -251,6 +253,7 @@ void InitApp()
             jumpTo->AddItem(text.c_str(), (void *)(size_t)part);
         }
     }
+    g_HUD.SetVisible(g_bShowOverlay);
 }
 
 // plays from the start of the part

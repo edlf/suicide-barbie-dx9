@@ -1028,6 +1028,15 @@ HRESULT DXUTCreateDevice( UINT AdapterOrdinal, bool bWindowed,
   if( GetDXUTState().GetOverrideWindowed() )
     deviceSettings.pp.Windowed = TRUE;
 
+  // a window without a suggested size gets the one of DXUTSetWindowedSize()
+  if( deviceSettings.pp.Windowed && deviceSettings.pp.BackBufferWidth == 0 && deviceSettings.pp.BackBufferHeight == 0 &&
+    GetDXUTState().GetWindowBackBufferWidthAtModeChange() != 0 )
+  {
+    deviceSettings.pp.BackBufferWidth  = GetDXUTState().GetWindowBackBufferWidthAtModeChange();
+    deviceSettings.pp.BackBufferHeight = GetDXUTState().GetWindowBackBufferHeightAtModeChange();
+    matchOptions.eResolution = DXUTMT_CLOSEST_TO_INPUT;
+  }
+
   if( GetDXUTState().GetOverrideForceHAL() )
   {
     deviceSettings.DeviceType = D3DDEVTYPE_HAL;
@@ -1231,6 +1240,12 @@ HRESULT DXUTCreateDeviceFromSettings( DXUTDeviceSettings* pDeviceSettings, bool 
 //--------------------------------------------------------------------------------------
 // Toggle between full screen and windowed
 //--------------------------------------------------------------------------------------
+void DXUTSetWindowedSize( UINT nWidth, UINT nHeight )
+{
+  GetDXUTState().SetWindowBackBufferWidthAtModeChange( nWidth );
+  GetDXUTState().SetWindowBackBufferHeightAtModeChange( nHeight );
+}
+
 HRESULT DXUTToggleFullScreen()
 {
   HRESULT hr;

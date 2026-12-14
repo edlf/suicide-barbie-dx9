@@ -6,21 +6,20 @@
 #include "cfg.h"
 #include <xtl.h>
 
-namespace dx {
+namespace dx
+{
 
 class ResultCheck
 {
-public:
-  ResultCheck( char const* errorMessage_ = "execute DirectX function",
-    char const* messagePrefix_ = "Failed to ",
-    char const* messagePostfix_ = "." );
+  public:
+    ResultCheck(char const *errorMessage_ = "execute DirectX function", char const *messagePrefix_ = "Failed to ", char const *messagePostfix_ = ".");
 
-  ResultCheck& operator= (HRESULT result);
+    ResultCheck &operator=(HRESULT result);
 
-private:
-  char const*  errorMessage;
-  char const*  messagePrefix;
-  char const*  messagePostfix;
+  private:
+    char const *errorMessage;
+    char const *messagePrefix;
+    char const *messagePostfix;
 };
 
 } // namespace dx

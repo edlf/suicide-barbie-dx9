@@ -14,6 +14,6 @@
 
 // unpacks the data if needed, drawing the progress; returns the folder to load from ("Z:\"), or throws
 // std::runtime_error when the hard disk cannot be used
-std::string cacheDisc(IDirect3DDevice8& device, float textScale);
+std::string cacheDisc(IDirect3DDevice8 &device, float textScale);
 
 #endif // XBOX_DISC_CACHE_H_

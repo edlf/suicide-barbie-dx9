@@ -10,25 +10,28 @@
 
 namespace mutant
 {
-  class mutant_compressed_output : public binary_output
-  {
+class mutant_compressed_output : public binary_output
+{
   public:
-    enum { BUF_LEN = 1024 };
+    enum
+    {
+        BUF_LEN = 1024
+    };
 
-    mutant_compressed_output( std::auto_ptr<binary_output>& output );
+    mutant_compressed_output(std::auto_ptr<binary_output> &output);
     ~mutant_compressed_output();
 
-    virtual void write( void const* src, size_t len, int* wasWritten );
+    virtual void write(void const *src, size_t len, int *wasWritten);
 
   protected:
     void initDeflate();
     void flush();
 
   private:
-    std::auto_ptr<binary_output>  mOutput;
-    z_stream            zstream;
-    uint8_t*          mBuffer;
-  };
-}
+    std::auto_ptr<binary_output> mOutput;
+    z_stream zstream;
+    uint8_t *mBuffer;
+};
+} // namespace mutant
 
 #endif // MUTANT_BINARY_COMPRESSED_OUTPUT_H_

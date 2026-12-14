@@ -6,12 +6,14 @@
 
 #include "lua_include.h"
 
-namespace mutalisk { namespace lua
+namespace mutalisk
 {
-  std::string getError(::lua_State* L);
+namespace lua
+{
+std::string getError(::lua_State *L);
 
 #define LUAPLAYER_TRY
-#define LUAPLAYER_CATCH                                    \
+#define LUAPLAYER_CATCH
 
 /*#define LUAPLAYER_TRY try
 #define LUAPLAYER_CATCH                                    \
@@ -25,10 +27,10 @@ catch( luabind::cast_failed& e ) {                              \
 
 class LuaPlayer
 {
-public:
-  static LuaPlayer& getInstance();
+  public:
+    static LuaPlayer &getInstance();
 
-public:
+  public:
 /*  template<class BIND_FUNCTOR>
   static void bind( BIND_FUNCTOR& f ) {
     assert_( LuaPlayer::getInstance().L );
@@ -61,11 +63,12 @@ public:
     return luabind::object_cast<T>( luaObject );
   }*/
 
-  void setPrefix( std::string const& prefix = "./" ) {
-    mPrefix = prefix;
-  }
+    void setPrefix(std::string const &prefix = "./")
+    {
+        mPrefix = prefix;
+    }
 
-  void exec( std::string const& luaName );
+    void exec(std::string const &luaName);
 
   /*
   void call( std::string const& funcName ) {
@@ -98,7 +101,7 @@ public:
     LUAPLAYER_TRY {luabind::call_functionEx<void>( L, funcName.c_str(), luaErrorHandler(), a0, a1, a2, a3, a4 );} LUAPLAYER_CATCH;
   }*/
 
-  void garbageCollect();
+    void garbageCollect();
 
   /*
   bool isNil( luabind::object const& luaObject ) {
@@ -111,30 +114,32 @@ public:
     return( luaObject.type() == LUA_TFUNCTION );
   }*/
 
-  lua_State* luaState() const { return L; }
-  int luaErrorHandler() const;
+    lua_State *luaState() const
+    {
+        return L;
+    }
+    int luaErrorHandler() const;
 
-public:
-  static void onError( std::string const& luaError );
+  public:
+    static void onError(std::string const &luaError);
 
-protected:
-  LuaPlayer();
-  ~LuaPlayer();
+  protected:
+    LuaPlayer();
+    ~LuaPlayer();
 
-  void checkFunction( std::string const& funcName );
+    void checkFunction(std::string const &funcName);
 
-private:
+  private:
 //  friend CustomLifetimePolicy<LuaPlayer>;
-  static LuaPlayer* createInstance();
-  static void deleteInstance( LuaPlayer& c );
+    static LuaPlayer *createInstance();
+    static void deleteInstance(LuaPlayer &c);
 
-private:
-  lua_State*  L;
-  std::string  mLastError;
-  std::string mPrefix;
+  private:
+    lua_State *L;
+    std::string mLastError;
+    std::string mPrefix;
 };
 } // namespace lua
 } // namespace mutalisk
-
 
 #endif // MUTALIKS_LUA__PLAYER_H

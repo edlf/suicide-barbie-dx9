@@ -3,23 +3,35 @@
 
 namespace mutalisk
 {
-  class MusicPlayer;
+class MusicPlayer;
 
   // The demo time, with the viewer's controls: pause, speed and scrubbing.
   // While the music plays at normal speed it is the clock of the demo, so both stay in step;
   // paused, scrubbed at another speed, or without music, the time follows the frame time.
-  class DemoClock
-  {
+class DemoClock
+{
   public:
-    explicit DemoClock(MusicPlayer& music);
+    explicit DemoClock(MusicPlayer &music);
 
     void advance(float elapsedSeconds);
 
-    double time() const { return mTime; }
-    double speed() const { return mSpeed; }
-    bool isPaused() const { return mPaused; }
+    double time() const
+    {
+        return mTime;
+    }
+    double speed() const
+    {
+        return mSpeed;
+    }
+    bool isPaused() const
+    {
+        return mPaused;
+    }
     // whether the viewer changed the time before the last advance(), or it was the first
-    bool hasJumped() const { return mJumped; }
+    bool hasJumped() const
+    {
+        return mJumped;
+    }
 
     void setTime(double seconds);
     void togglePause();
@@ -32,10 +44,10 @@ namespace mutalisk
     void restart();
 
   private:
-    DemoClock(DemoClock const&);
-    DemoClock& operator= (DemoClock const&);
+    DemoClock(DemoClock const &);
+    DemoClock &operator=(DemoClock const &);
 
-    MusicPlayer& mMusic;
+    MusicPlayer &mMusic;
     double mTime;
     double mSpeed;
     double mTimeAfterLastAdvance;
@@ -43,7 +55,7 @@ namespace mutalisk
     bool mJumped;
     // stopped by the clock, to be started again; not when the music has played to its end
     bool mMusicHalted;
-  };
+};
 
 } // namespace mutalisk
 

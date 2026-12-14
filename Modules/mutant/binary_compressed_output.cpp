@@ -5,108 +5,120 @@
 
 using namespace mutant;
 
-template<typename _A>
-void CHECK_ERR( int e, _A const& a )
+template <typename _A> void CHECK_ERR(int e, _A const &a)
 {
 #if !defined(__psp__)
-  if(e!=Z_OK)
-    std::cerr << "ZLIB ERROR: (" << e << ") " << (a) << std::endl;
+    if (e != Z_OK)
+    {
+        std::cerr << "ZLIB ERROR: (" << e << ") " << (a) << std::endl;
+    }
 #endif
 }
 
-mutant_compressed_output::mutant_compressed_output( std::auto_ptr<binary_output>& output )
-:  mOutput( output )
+mutant_compressed_output::mutant_compressed_output(std::auto_ptr<binary_output> &output) : mOutput(output)
 {
-  mBuffer = new uint8_t[BUF_LEN];
-  initDeflate();
+    mBuffer = new uint8_t[BUF_LEN];
+    initDeflate();
 }
 
 mutant_compressed_output::~mutant_compressed_output()
 {
-  flush();
+    flush();
 
-  int err = deflateEnd(&zstream);
-  CHECK_ERR(err, "deflateEnd");
+    int err = deflateEnd(&zstream);
+    CHECK_ERR(err, "deflateEnd");
 
-  delete []mBuffer;
+    delete[] mBuffer;
 }
 
-void mutant_compressed_output::write( void const* src, size_t len, int* wasWritten )
+void mutant_compressed_output::write(void const *src, size_t len, int *wasWritten)
 {
-  int err = 0;
+    int err = 0;
 
-  zstream.next_in  = (Bytef*)src;
-  zstream.avail_in = (unsigned int) len;
+    zstream.next_in = (Bytef *)src;
+    zstream.avail_in = (unsigned int)len;
 
-  while( zstream.avail_in != 0 ) {
-    if( zstream.avail_out == 0 ) {
-      mOutput->write( mBuffer, BUF_LEN, 0 );
+    while (zstream.avail_in != 0)
+    {
+        if (zstream.avail_out == 0)
+        {
+            mOutput->write(mBuffer, BUF_LEN, 0);
 
-      zstream.next_out = mBuffer;
-      zstream.avail_out = BUF_LEN;
+            zstream.next_out = mBuffer;
+            zstream.avail_out = BUF_LEN;
+        }
+        err = deflate(&zstream, Z_NO_FLUSH);
+
+        if (err == Z_STREAM_END)
+        {
+            break;
+        }
+
+        CHECK_ERR(err, "deflate");
     }
-    err = deflate( &zstream, Z_NO_FLUSH );
 
-    if( err == Z_STREAM_END )
-      break;
-
-    CHECK_ERR( err, "deflate" );
-  }
-
-  if( wasWritten ) {
-    *wasWritten = (int) len;
-  }
+    if (wasWritten)
+    {
+        *wasWritten = (int)len;
+    }
 }
 
 void mutant_compressed_output::initDeflate()
 {
-  int err;
+    int err;
 
-  zstream.zalloc = (alloc_func)0;
-  zstream.zfree = (free_func)0;
-  zstream.opaque = (voidpf)0;
+    zstream.zalloc = (alloc_func)0;
+    zstream.zfree = (free_func)0;
+    zstream.opaque = (voidpf)0;
 
-  err = deflateInit(&zstream, Z_DEFAULT_COMPRESSION);
-  CHECK_ERR( err, "initDeflate" );
+    err = deflateInit(&zstream, Z_DEFAULT_COMPRESSION);
+    CHECK_ERR(err, "initDeflate");
 
-  zstream.next_out = mBuffer;
-  zstream.avail_out = BUF_LEN;
+    zstream.next_out = mBuffer;
+    zstream.avail_out = BUF_LEN;
 }
 
 void mutant_compressed_output::flush()
 {
-  int err = Z_OK;
+    int err = Z_OK;
 
-  if( zstream.total_in != 0 ) {
-    bool done = false;
+    if (zstream.total_in != 0)
+    {
+        bool done = false;
 
-    for(;;) {
-      int len = BUF_LEN - zstream.avail_out;
-      if( len != 0 ) {
-        mOutput->write( mBuffer, len, 0 );
-        zstream.next_out = mBuffer;
-        zstream.avail_out = BUF_LEN;
-      }
+        for (;;)
+        {
+            int len = BUF_LEN - zstream.avail_out;
+            if (len != 0)
+            {
+                mOutput->write(mBuffer, len, 0);
+                zstream.next_out = mBuffer;
+                zstream.avail_out = BUF_LEN;
+            }
 
-      if( done ) {
-        break;
-      }
+            if (done)
+            {
+                break;
+            }
 
-      err = deflate( &zstream, Z_FINISH);
+            err = deflate(&zstream, Z_FINISH);
 
-      if( len == 0 && err == Z_BUF_ERROR ) {
-        err = Z_OK;
-      }
+            if (len == 0 && err == Z_BUF_ERROR)
+            {
+                err = Z_OK;
+            }
 
-      if( err != Z_STREAM_END ) {
-        CHECK_ERR(err, "deflate");
-      }
+            if (err != Z_STREAM_END)
+            {
+                CHECK_ERR(err, "deflate");
+            }
 
-      done = (zstream.avail_out != 0 || err == Z_STREAM_END);
+            done = (zstream.avail_out != 0 || err == Z_STREAM_END);
 
-      if( err != Z_OK && err != Z_STREAM_END ) {
-        break;
-      }
+            if (err != Z_OK && err != Z_STREAM_END)
+            {
+                break;
+            }
+        }
     }
-  }
 }

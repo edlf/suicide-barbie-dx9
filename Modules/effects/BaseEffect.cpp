@@ -100,9 +100,9 @@ using namespace mutalisk::effects;
 //  std::fill(input.ints.begin(), input.ints.end(), 0);
 //}
 
-void BaseEffect::clearInput(Input& i)
+void BaseEffect::clearInput(Input &i)
 {
-  i.lights.count = 0;
-  i.surface = 0;
-  i.matrices = 0;
+    i.lights.count = 0;
+    i.surface = 0;
+    i.matrices = 0;
 }

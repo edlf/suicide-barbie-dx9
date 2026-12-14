@@ -6,93 +6,98 @@
 namespace mutant
 {
   ////////////////////////////////////////////////
-  template<typename ValueT, class DataAccessT = straight_access_policy<ValueT> >
-  struct fire_segment_event
-  {
+template <typename ValueT, class DataAccessT = straight_access_policy<ValueT>> struct fire_segment_event
+{
     typedef DataAccessT access_t;
 
-    fire_segment_event()
-      :  mLastFired( -1 ) {}
-
-    template<class DataT, class ListenersT>
-    void process( DataT const& data, ListenersT const& lstrs, unsigned eventId, float t )
+    fire_segment_event() : mLastFired(-1)
     {
-      assert( eventId < data.size() );
+    }
 
-      if( mLastFired < (int)eventId )
-      {
-        mLastFired = eventId;
+    template <class DataT, class ListenersT> void process(DataT const &data, ListenersT const &lstrs, unsigned eventId, float t)
+    {
+        assert(eventId < data.size());
 
-        typedef typename ListenersT::const_iterator t_it;
-        for( t_it it = lstrs.begin(); it != lstrs.end(); ++it )
-          (*it)( t, access_t::at( data.values(), data.componentSize() * eventId ) );
-      }
+        if (mLastFired < (int)eventId)
+        {
+            mLastFired = eventId;
+
+            typedef typename ListenersT::const_iterator t_it;
+            for (t_it it = lstrs.begin(); it != lstrs.end(); ++it)
+            {
+                (*it)(t, access_t::at(data.values(), data.componentSize() * eventId));
+            }
+        }
     }
 
     void rewind()
     {
-      mLastFired = -1;
+        mLastFired = -1;
     }
 
   private:
-    int    mLastFired;
-  };
+    int mLastFired;
+};
 
   ////////////////////////////////////////////////
-  template<typename ValueT, class DataAccessT = straight_access_policy<ValueT> >
-  struct fire_consistent_event
-  {
+template <typename ValueT, class DataAccessT = straight_access_policy<ValueT>> struct fire_consistent_event
+{
     typedef DataAccessT access_t;
     typedef std::vector<bool> flags_t;
 
     fire_consistent_event()
     {
-      rewind();
+        rewind();
     }
 
-    template<class DataT, class ListenersT>
-    void process( DataT const& data, ListenersT const& lstrs, unsigned eventId, float t )
+    template <class DataT, class ListenersT> void process(DataT const &data, ListenersT const &lstrs, unsigned eventId, float t)
     {
-      assert( eventId < data.size() );
+        assert(eventId < data.size());
 
-      if( mNotFiredBegin <= eventId )
-      {
-        if( mFlags.size() != data.size() )
+        if (mNotFiredBegin <= eventId)
         {
-          mFlags.resize( data.size() );
-          rewind();
+            if (mFlags.size() != data.size())
+            {
+                mFlags.resize(data.size());
+                rewind();
+            }
+
+            for (unsigned i = mNotFiredBegin; i <= eventId; ++i)
+            {
+                if (!mFlags[i])
+                {
+                    mFlags[i] = true;
+
+                    typedef typename ListenersT::const_iterator t_it;
+                    for (t_it it = lstrs.begin(); it != lstrs.end(); ++it)
+                    {
+                        (*it)(t, access_t::at(data.values(), data.componentSize() * i));
+                    }
+                }
+            }
+
+            mNotFiredBegin = eventId;
         }
-
-        for( unsigned i=mNotFiredBegin; i<=eventId; ++i )
-        {
-          if( !mFlags[i] )
-          {
-            mFlags[i] = true;
-
-            typedef typename ListenersT::const_iterator t_it;
-            for( t_it it = lstrs.begin(); it != lstrs.end(); ++it )
-              (*it)( t, access_t::at( data.values(), data.componentSize() * i ) );
-          }
-        }
-
-        mNotFiredBegin = eventId;
-      }
     }
 
-    struct gen_false {
-      bool operator()() const { return false; }
+    struct gen_false
+    {
+        bool operator()() const
+        {
+            return false;
+        }
     };
 
     void rewind()
     {
-      mNotFiredBegin = 0;
-      std::generate( mFlags.begin(), mFlags.end(), gen_false() );
+        mNotFiredBegin = 0;
+        std::generate(mFlags.begin(), mFlags.end(), gen_false());
     }
 
   private:
-    unsigned  mNotFiredBegin;
-    flags_t    mFlags;
-  };
-}
+    unsigned mNotFiredBegin;
+    flags_t mFlags;
+};
+} // namespace mutant
 
 #endif // MUTANT_EVENT_ALGO_H_

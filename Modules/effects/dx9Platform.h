@@ -7,19 +7,23 @@
 #include <Modules/mutalisk/dx9Platform.h>
 #include <Modules/mutalisk/scene.h>
 
-namespace mutalisk { namespace effects {
+namespace mutalisk
+{
+namespace effects
+{
 
-  struct Context {
-    IDirect3DDevice9*  device;
-    ID3DXEffect*    uberShader;
-  };
-  extern Context gContext;
+struct Context
+{
+    IDirect3DDevice9 *device;
+    ID3DXEffect *uberShader;
+};
+extern Context gContext;
 
-  typedef mutalisk::data::scene::Light  LightT;
-  typedef IDirect3DBaseTexture9      TextureT;
-  typedef D3DXMATRIX            MatrixT;
-  typedef D3DXVECTOR4            VecT;
-  typedef D3DXCOLOR            ColorT;
+typedef mutalisk::data::scene::Light LightT;
+typedef IDirect3DBaseTexture9 TextureT;
+typedef D3DXMATRIX MatrixT;
+typedef D3DXVECTOR4 VecT;
+typedef D3DXCOLOR ColorT;
 
 } // namespace effects
 } // namespace mutalisk

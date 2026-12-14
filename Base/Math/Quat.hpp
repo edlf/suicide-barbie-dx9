@@ -6,7 +6,7 @@
 
 typedef struct QuatTag
 {
-  float x, y, z, w;
+    float x, y, z, w;
 } Quat;
 
 struct Vec3Tag;
@@ -41,6 +41,6 @@ void QuatSetIdentity(Quat *q);
 void QuatSetFromScalars(Quat *q, float x, float y, float z, float w);
 void QuatSetFromVec3Scalar(Quat *q, struct Vec3Tag *v0, float s);
 void QuatSetFromAxisAngle(Quat *q, struct Vec3Tag *v0, float angle);
-void QuatSetFromEulerAngle(Quat* q, float xangle, float yangle, float zangle);
+void QuatSetFromEulerAngle(Quat *q, float xangle, float yangle, float zangle);
 
 #endif

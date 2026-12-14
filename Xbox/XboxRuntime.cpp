@@ -25,79 +25,89 @@
 // called where an exception would leave a noexcept function
 extern "C" void __cdecl __std_terminate()
 {
-  terminate();
+    terminate();
 }
 
 namespace
 {
-  struct FuncInfo
-  {
+struct FuncInfo
+{
     unsigned int magicNumber : 29;
     unsigned int bbtFlags : 3;
-    int          maxState;
-    void const*  unwindMap;
+    int maxState;
+    void const *unwindMap;
     unsigned int tryBlockCount;
-    void const*  tryBlockMap;
+    void const *tryBlockMap;
     unsigned int ipMapEntryCount;
-    void const*  ipToStateMap;
-  };
+    void const *ipToStateMap;
+};
 
-  unsigned int const OldestMagicNumber = 0x19930520;
-  unsigned int const MagicNumber3 = 0x19930522;
+unsigned int const OldestMagicNumber = 0x19930520;
+unsigned int const MagicNumber3 = 0x19930522;
 
   // Copies are made on first use and kept, so the old handler always sees the same FuncInfo for a function.
-  struct Copy
-  {
-    FuncInfo const* original;
-    FuncInfo        converted;
-  };
-  unsigned int const MaxCopies = 512;
-  Copy gCopies[MaxCopies];
-  LONG volatile gCopyCount = 0;
-  LONG volatile gLock = 0;
-
-  FuncInfo const* findCopy(FuncInfo const* funcInfo, LONG count)
-  {
-    for(LONG q = 0; q < count; ++q)
-      if(gCopies[q].original == funcInfo)
-        return &gCopies[q].converted;
-    return 0;
-  }
-}
-
-extern "C" FuncInfo const* __stdcall rxdkFuncInfoForOldHandler(FuncInfo const* funcInfo)
+struct Copy
 {
-  if(funcInfo->magicNumber != MagicNumber3)
-    return funcInfo;
+    FuncInfo const *original;
+    FuncInfo converted;
+};
+unsigned int const MaxCopies = 512;
+Copy gCopies[MaxCopies];
+LONG volatile gCopyCount = 0;
+LONG volatile gLock = 0;
 
-  if(FuncInfo const* found = findCopy(funcInfo, gCopyCount))
-    return found;
-
-  while(InterlockedExchange(const_cast<LONG*>(&gLock), 1) != 0)
-    Sleep(0);
-
-  FuncInfo const* result = findCopy(funcInfo, gCopyCount);
-  if(!result)
-  {
-    if(gCopyCount < (LONG)MaxCopies)
+FuncInfo const *findCopy(FuncInfo const *funcInfo, LONG count)
+{
+    for (LONG q = 0; q < count; ++q)
     {
-      Copy& copy = gCopies[gCopyCount];
-      copy.original = funcInfo;
-      copy.converted = *funcInfo;
-      copy.converted.magicNumber = OldestMagicNumber;
-      result = &copy.converted;
-      InterlockedIncrement(const_cast<LONG*>(&gCopyCount));
+        if (gCopies[q].original == funcInfo)
+        {
+            return &gCopies[q].converted;
+        }
     }
-    else
+    return 0;
+}
+} // namespace
+
+extern "C" FuncInfo const *__stdcall rxdkFuncInfoForOldHandler(FuncInfo const *funcInfo)
+{
+    if (funcInfo->magicNumber != MagicNumber3)
     {
+        return funcInfo;
+    }
+
+    if (FuncInfo const *found = findCopy(funcInfo, gCopyCount))
+    {
+        return found;
+    }
+
+    while (InterlockedExchange(const_cast<LONG *>(&gLock), 1) != 0)
+    {
+        Sleep(0);
+    }
+
+    FuncInfo const *result = findCopy(funcInfo, gCopyCount);
+    if (!result)
+    {
+        if (gCopyCount < (LONG)MaxCopies)
+        {
+            Copy &copy = gCopies[gCopyCount];
+            copy.original = funcInfo;
+            copy.converted = *funcInfo;
+            copy.converted.magicNumber = OldestMagicNumber;
+            result = &copy.converted;
+            InterlockedIncrement(const_cast<LONG *>(&gCopyCount));
+        }
+        else
+        {
       // Warning: out of copies, the old handler will refuse this function and terminate.
-      OutputDebugStringA("XboxRuntime: no room left to convert exception data\n");
-      result = funcInfo;
+            OutputDebugStringA("XboxRuntime: no room left to convert exception data\n");
+            result = funcInfo;
+        }
     }
-  }
 
-  InterlockedExchange(const_cast<LONG*>(&gLock), 0);
-  return result;
+    InterlockedExchange(const_cast<LONG *>(&gLock), 0);
+    return result;
 }
 
 // The XDK handler, which like __CxxFrameHandler3 takes the FuncInfo in eax.
@@ -105,10 +115,10 @@ extern "C" void __cdecl __CxxFrameHandler();
 
 extern "C" __declspec(naked) void __cdecl __CxxFrameHandler3()
 {
-  __asm
-  {
+    __asm
+    {
     push eax
     call rxdkFuncInfoForOldHandler
     jmp __CxxFrameHandler
-  }
+    }
 }

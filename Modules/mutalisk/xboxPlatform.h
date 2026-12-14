@@ -8,11 +8,13 @@
 #include "dx9Mesh.h"
 #include "dx9Texture.h"
 
-namespace mutalisk { namespace data
+namespace mutalisk
+{
+namespace data
 {
   // The Xbox reads the exported Direct3D 9 files as they are, see dx9_mesh::primitive_type.
-  typedef dx9_mesh  mesh;
-  typedef dx9_texture  texture;
+typedef dx9_mesh mesh;
+typedef dx9_texture texture;
 
 } // namespace data
 } // namespace mutalisk

@@ -17,51 +17,63 @@
 // simple_scene [prepare()]=> renderable_scene
 // scene_renderer(renderable_scene)
 
+namespace mutalisk
+{
+namespace data
+{
 
-namespace mutalisk {
-namespace data {
-
-  struct scene
-  {
-    enum { Version = 0x0121 };
+struct scene
+{
+    enum
+    {
+        Version = 0x0121
+    };
 
     typedef std::string Ref;
     typedef unsigned Id;
-    struct Node {
-      Id id;
-      Ref nodeName;
-      Mat16 worldMatrix;
-      int active;
+    struct Node
+    {
+        Id id;
+        Ref nodeName;
+        Mat16 worldMatrix;
+        int active;
     };
-    struct Light : parent<Node> {
-      enum nType {
-        Directional, Spot, Point,
-        DirectionalExt
-      };
-      nType type;
-      Color ambient;
-      Color diffuse;
-      Color specular;
-      Color diffuseAux0;
-      Color diffuseAux1;
-      Vec3 attenuation;
-      float theta;
-      float phi;
+    struct Light : parent<Node>
+    {
+        enum nType
+        {
+            Directional,
+            Spot,
+            Point,
+            DirectionalExt
+        };
+        nType type;
+        Color ambient;
+        Color diffuse;
+        Color specular;
+        Color diffuseAux0;
+        Color diffuseAux1;
+        Vec3 attenuation;
+        float theta;
+        float phi;
     };
-    struct Camera : parent<Node> {
-      Color background;
-      float fov;
-      float aspect;
+    struct Camera : parent<Node>
+    {
+        Color background;
+        float fov;
+        float aspect;
     };
-    struct Actor : parent<Node> {
-      struct Material {
-        unsigned shaderIndex;
+    struct Actor : parent<Node>
+    {
+        struct Material
+        {
+            unsigned shaderIndex;
         //unsigned inputIndex;
-        shader_fixed shaderInput;
-      };
-      unsigned meshIndex;
-      array<Material> materials;
-      unsigned slice;
+            shader_fixed shaderInput;
+        };
+        unsigned meshIndex;
+        array<Material> materials;
+        unsigned slice;
     };
 
     array<Ref> meshIds;
@@ -81,13 +93,13 @@ namespace data {
 
     // memory management
     scene();
-  };
+};
 
   // I/O
-  template <typename In> In& operator>> (In& i, scene::Node& data);
-  template <typename Out> Out& operator<< (Out& o, scene::Node const& data);
-  template <typename In> In& operator>> (In& i, scene& data);
-  template <typename Out> Out& operator<< (Out& o, scene const& data);
+template <typename In> In &operator>>(In &i, scene::Node &data);
+template <typename Out> Out &operator<<(Out &o, scene::Node const &data);
+template <typename In> In &operator>>(In &i, scene &data);
+template <typename Out> Out &operator<<(Out &o, scene const &data);
 
 } // namespace data
 } // namespace mutalisk

@@ -6,30 +6,33 @@
 #include <memory>
 #include "../BaseEffect.h"
 
-namespace mutalisk { namespace effects {
+namespace mutalisk
+{
+namespace effects
+{
 
 class Lambert : public BaseEffect
 {
 //protected:
 //  static void fillRequest(Request& request);
 
-public:
-  Lambert();
-  virtual ~Lambert();
+  public:
+    Lambert();
+    virtual ~Lambert();
 
-  virtual void begin();
+    virtual void begin();
   //virtual PassInfo const& passInfo(unsigned passIndex);
   //virtual void pass(unsigned passIndex);
-  virtual unsigned passCount(Input const& i);
-  virtual PassInfo const& passInfo(Input const& i, unsigned passIndex);
-  virtual void pass(Input const& i, unsigned passIndex);
-  virtual void end();
+    virtual unsigned passCount(Input const &i);
+    virtual PassInfo const &passInfo(Input const &i, unsigned passIndex);
+    virtual void pass(Input const &i, unsigned passIndex);
+    virtual void end();
 
-  virtual void captureState();
+    virtual void captureState();
 
-private:
-  struct Impl;
-  std::auto_ptr<Impl>  mImpl;
+  private:
+    struct Impl;
+    std::auto_ptr<Impl> mImpl;
 };
 
 } // namespace effects

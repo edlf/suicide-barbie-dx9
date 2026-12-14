@@ -6,25 +6,28 @@
 #include <memory>
 #include "../BaseEffect.h"
 
-namespace mutalisk { namespace effects {
+namespace mutalisk
+{
+namespace effects
+{
 
 class Mirror : public BaseEffect
 {
-public:
-  Mirror();
-  virtual ~Mirror();
+  public:
+    Mirror();
+    virtual ~Mirror();
 
-  virtual void begin();
-  virtual unsigned passCount(Input const& i);
-  virtual PassInfo const& passInfo(Input const& i, unsigned passIndex);
-  virtual void pass(Input const& i, unsigned passIndex);
-  virtual void end();
+    virtual void begin();
+    virtual unsigned passCount(Input const &i);
+    virtual PassInfo const &passInfo(Input const &i, unsigned passIndex);
+    virtual void pass(Input const &i, unsigned passIndex);
+    virtual void end();
 
-  virtual void captureState();
+    virtual void captureState();
 
-private:
-  struct Impl;
-  std::auto_ptr<Impl>  mImpl;
+  private:
+    struct Impl;
+    std::auto_ptr<Impl> mImpl;
 };
 
 } // namespace effects

@@ -11,6 +11,8 @@
 #define MUTALISK_NOT_IMPLEMENTED(msg) ()
 
 // functions
-template <typename Data> void clear(Data& data) {}
+template <typename Data> void clear(Data &data)
+{
+}
 
 #endif // MUTALISK_COMMON_H_

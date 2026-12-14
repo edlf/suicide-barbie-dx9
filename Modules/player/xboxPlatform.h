@@ -9,8 +9,8 @@
 namespace mutalisk
 {
   // types
-  typedef RenderContext      RenderContextT;
-  typedef XboxRenderableScene  RenderableSceneT;
+typedef RenderContext RenderContextT;
+typedef XboxRenderableScene RenderableSceneT;
 
 } // namespace mutalisk
 

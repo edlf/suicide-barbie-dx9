@@ -3,34 +3,34 @@
 
 namespace mutant
 {
-  struct sTypeNames
-  {
-    static const char* VISIBILITY;
+struct sTypeNames
+{
+    static const char *VISIBILITY;
 
-    static const char* TRANSLATE_X;
-    static const char* TRANSLATE_Y;
-    static const char* TRANSLATE_Z;
+    static const char *TRANSLATE_X;
+    static const char *TRANSLATE_Y;
+    static const char *TRANSLATE_Z;
 
-    static const char* SCALE_X;
-    static const char* SCALE_Y;
-    static const char* SCALE_Z;
+    static const char *SCALE_X;
+    static const char *SCALE_Y;
+    static const char *SCALE_Z;
 
-    static const char* ROTATE_X;
-    static const char* ROTATE_Y;
-    static const char* ROTATE_Z;
+    static const char *ROTATE_X;
+    static const char *ROTATE_Y;
+    static const char *ROTATE_Z;
 
     // translation, rotation, scale
-    static const char* VEC_QUAT_VEC;
+    static const char *VEC_QUAT_VEC;
 
     // translation, rotation
-    static const char* VEC_QUAT;
+    static const char *VEC_QUAT;
 
     // main marker track
-    static const char* MARKER_MAIN;
+    static const char *MARKER_MAIN;
 
     // hierarchy names
-    static const char* HIERARCHY_DEFAULT;
-  };
-}
+    static const char *HIERARCHY_DEFAULT;
+};
+} // namespace mutant
 
 #endif // MUTANT_TYPE_NAMES_H_

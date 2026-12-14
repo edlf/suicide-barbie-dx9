@@ -3,16 +3,18 @@
 
 #include "cfg.h"
 
-namespace mutalisk { namespace data
+namespace mutalisk
+{
+namespace data
 {
 
   // types
-  struct Mat16;
+struct Mat16;
 
   // data
-  struct base_mesh;
-  struct skin_info;
-  struct scene;
+struct base_mesh;
+struct skin_info;
+struct scene;
 
 } // namespace data
 } // namespace mutalisk

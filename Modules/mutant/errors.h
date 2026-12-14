@@ -3,7 +3,6 @@
 
 #include "cfg.h"
 
-
 #define THROW_IoError(msg) (ASSERT(!"IoError"));
 //throw( EIoError( IO_ERROR, msg ) );
 

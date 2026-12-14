@@ -4,14 +4,16 @@
 #include "cfg.h"
 #include "dx9.h"
 
-namespace mutalisk { namespace data
+namespace mutalisk
+{
+namespace data
 {
   // macro
   //#define USE_EXCEPTIONS
 
   // types
-  typedef dx9_mesh  mesh;
-  typedef dx9_texture  texture;
+typedef dx9_mesh mesh;
+typedef dx9_texture texture;
 
 } // namespace data
 } // namespace mutalisk

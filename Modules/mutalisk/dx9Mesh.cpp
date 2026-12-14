@@ -1,29 +1,34 @@
 #include "dx9Mesh.h"
 
-namespace mutalisk { namespace data
+namespace mutalisk
+{
+namespace data
 {
 
 // dx9_mesh
 //
 dx9_mesh::dx9_mesh()
-: fvfVertexDecl(0)
+    : fvfVertexDecl(0)
 #if defined _XBOX
-, primitiveType(Dx9TriangleList)
+      ,
+      primitiveType(Dx9TriangleList)
 #else
-, primitiveType(D3DPT_TRIANGLELIST)
+      ,
+      primitiveType(D3DPT_TRIANGLELIST)
 #endif
-, skinInfo(0)
+      ,
+      skinInfo(0)
 {
 }
 
 dx9_mesh::~dx9_mesh()
 {
-  clear(*this);
+    clear(*this);
 }
 
-void clear(dx9_mesh& data)
+void clear(dx9_mesh &data)
 {
-  delete data.skinInfo;
+    delete data.skinInfo;
 }
 
 } // namespace data

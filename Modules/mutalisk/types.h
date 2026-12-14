@@ -4,29 +4,53 @@
 #include "cfg.h"
 #include "array.h"
 
-namespace mutalisk { namespace data
+namespace mutalisk
 {
-  struct Color {
+namespace data
+{
+struct Color
+{
     float r, g, b, a;
-  };
+};
 
-  struct Vec3 {
-    float const& operator[](unsigned int index) const { return data[index]; }
-    float & operator[](unsigned int index) { return data[index]; }
+struct Vec3
+{
+    float const &operator[](unsigned int index) const
+    {
+        return data[index];
+    }
+    float &operator[](unsigned int index)
+    {
+        return data[index];
+    }
     float data[3];
-  };
+};
 
-  struct Vec4 {
-    float const& operator[](unsigned int index) const { return data[index]; }
-    float & operator[](unsigned int index) { return data[index]; }
+struct Vec4
+{
+    float const &operator[](unsigned int index) const
+    {
+        return data[index];
+    }
+    float &operator[](unsigned int index)
+    {
+        return data[index];
+    }
     float data[4];
-  };
+};
 
-  struct Mat16 {
-    float const& operator[](unsigned int index) const { return data[index]; }
-    float & operator[](unsigned int index) { return data[index]; }
+struct Mat16
+{
+    float const &operator[](unsigned int index) const
+    {
+        return data[index];
+    }
+    float &operator[](unsigned int index)
+    {
+        return data[index];
+    }
     float data[16];
-  };
+};
 
 } // namespace data
 } // namespace mutalisk

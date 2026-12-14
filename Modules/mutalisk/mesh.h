@@ -4,38 +4,40 @@
 #include "common.h"
 #include <string>
 
-namespace mutalisk {
+namespace mutalisk
+{
 namespace data
 {
 
-  struct base_mesh
-  {
+struct base_mesh
+{
     unsigned int vertexCount;
     unsigned int vertexStride;
     unsigned int vertexDataSize;
-    uint8_t* vertexData;
+    uint8_t *vertexData;
 
     unsigned int indexCount;
     unsigned int indexSize;
-    uint8_t* indexData;
+    uint8_t *indexData;
 
     struct Subset
     {
-      unsigned int offset;
-      unsigned int count;
+        unsigned int offset;
+        unsigned int count;
     };
     array<Subset> subsets;
 
     // memory management
-    base_mesh(); ~base_mesh();
-  };
+    base_mesh();
+    ~base_mesh();
+};
 
-  struct skin_info
-  {
+struct skin_info
+{
     struct Bone
     {
-      Mat16 matrix;
-      std::string  name;
+        Mat16 matrix;
+        std::string name;
     };
 
     unsigned int weightsPerVertex;
@@ -45,18 +47,18 @@ namespace data
     // memory management
     skin_info();
     ~skin_info();
-  };
+};
 
   // I/O
-  template <typename In> In& operator>> (In& i, base_mesh& mesh);
-  template <typename Out> Out& operator<< (Out& o, base_mesh const& mesh);
+template <typename In> In &operator>>(In &i, base_mesh &mesh);
+template <typename Out> Out &operator<<(Out &o, base_mesh const &mesh);
 
-  template <typename In> In& operator>> (In& i, skin_info& skin);
-  template <typename Out> Out& operator<< (Out& o, skin_info const& skin);
+template <typename In> In &operator>>(In &i, skin_info &skin);
+template <typename Out> Out &operator<<(Out &o, skin_info const &skin);
 
   // memory management
-  void clear(base_mesh& mesh);
-  void clear(skin_info& skin);
+void clear(base_mesh &mesh);
+void clear(skin_info &skin);
 
 } // namespace data
 } // namespace mutalisk

@@ -5,8 +5,8 @@
 
 namespace mutalisk
 {
-  class TimeControl
-  {
+class TimeControl
+{
   public:
     TimeControl();
 
@@ -19,8 +19,14 @@ namespace mutalisk
     void from(float key);
     void to(float key);
 
-    float time() const { return static_cast<float>(currentTime); }
-    int isPaused() const { return paused; }
+    float time() const
+    {
+        return static_cast<float>(currentTime);
+    }
+    int isPaused() const
+    {
+        return paused;
+    }
 
     float getDiscontinuity();
 
@@ -29,7 +35,7 @@ namespace mutalisk
     float timeKey[2];
     bool paused;
     float discontinuity;
-  };
+};
 } // namespace mutalisk
 
 #endif // MUTALISK__TIME_CONTROL_H_

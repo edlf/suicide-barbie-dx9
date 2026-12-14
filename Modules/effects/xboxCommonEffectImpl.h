@@ -14,44 +14,53 @@
 #include "BaseEffect.h"
 #include "xboxPlatform.h"
 
-namespace mutalisk { namespace effects {
+namespace mutalisk
+{
+namespace effects
+{
 
 struct CommonEffectImpl
 {
-  enum { MAX_LIGHTS = 4 };
+    enum
+    {
+        MAX_LIGHTS = 4
+    };
   // a DirectionalExt light takes two hardware lights
-  enum { MAX_HARDWARE_LIGHTS = 2 * MAX_LIGHTS };
+    enum
+    {
+        MAX_HARDWARE_LIGHTS = 2 * MAX_LIGHTS
+    };
 
-  struct LightsPerPass {
-    LightT const*  lights[MAX_LIGHTS];
-    MatrixT  const*  matrices[MAX_LIGHTS];
-    size_t      count;
-  };
-  typedef std::vector<LightsPerPass>  LightsInPassesT;
-  size_t organizeLightsInPasses(BaseEffect::Input::Lights const& lights,
-    LightsInPassesT& lightsInPasses);
+    struct LightsPerPass
+    {
+        LightT const *lights[MAX_LIGHTS];
+        MatrixT const *matrices[MAX_LIGHTS];
+        size_t count;
+    };
+    typedef std::vector<LightsPerPass> LightsInPassesT;
+    size_t organizeLightsInPasses(BaseEffect::Input::Lights const &lights, LightsInPassesT &lightsInPasses);
 
   // the lit part of the color, from the lights of one pass
-  void setupLights(LightsPerPass const& input);
+    void setupLights(LightsPerPass const &input);
   // a constant color in place of the lights: color = ambient (times the vertex color)
-  void setupConstantColor(ColorT const& ambient);
-  void setupSurface(BaseEffect::Input const& input);
-  void setupGeometry(BaseEffect::Input const& input);
-  void setupBuffers(BaseEffect::Input const& input);
+    void setupConstantColor(ColorT const &ambient);
+    void setupSurface(BaseEffect::Input const &input);
+    void setupGeometry(BaseEffect::Input const &input);
+    void setupBuffers(BaseEffect::Input const &input);
   // the texture coordinates of the Shiny sphere map
-  void setupSphereMap(BaseEffect::Input const& input);
+    void setupSphereMap(BaseEffect::Input const &input);
   // alpha = texture alpha times this
-  void setAlpha(float alpha);
+    void setAlpha(float alpha);
 
-  void begin();
-  void end();
-  void pass(unsigned passIndex);
+    void begin();
+    void end();
+    void pass(unsigned passIndex);
 
-  IDirect3DDevice8& device() const;
+    IDirect3DDevice8 &device() const;
 
-  float    litAlpha;
-  float    opacity;
-  unsigned  passIndex;
+    float litAlpha;
+    float opacity;
+    unsigned passIndex;
 };
 
 } // namespace effects

@@ -7,6 +7,8 @@
 //--------------------------------------------------------------------------------------
 #define D3DTADDRESS_WRAP 1
 #define D3DTADDRESS_CLAMP 3
+#define D3DTEXF_NONE 0
+#define D3DTEXF_LINEAR 2
 
 #define D3DBLENDOP_ADD 1
 #define D3DBLENDOP_SUBTRACT 2
@@ -75,6 +77,7 @@ int iNumLights = 0;
 texture tDiffuse;              // Diffuse texture for mesh
 int nAddressU = D3DTADDRESS_WRAP;
 int nAddressV = D3DTADDRESS_WRAP;
+int nMipFilter = D3DTEXF_LINEAR;
 bool bDiffuseTextureEnabled = false;
 bool bVertexColorEnabled = false;
 float4 vMaterialEmissive = float4(0,0,0,0);
@@ -114,7 +117,7 @@ sampler sDiffuse =
 sampler_state
 {
   Texture = <tDiffuse>;
-  MipFilter = LINEAR;
+  MipFilter = <nMipFilter>;
   MinFilter = LINEAR;
   MagFilter = LINEAR;
 

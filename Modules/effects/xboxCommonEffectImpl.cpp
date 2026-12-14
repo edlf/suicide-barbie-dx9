@@ -195,7 +195,11 @@ void CommonEffectImpl::setupSurface(BaseEffect::Input const& input)
   device().SetTextureStageState(0, D3DTSS_ADDRESSV, surface.yTexWrap);
   device().SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
   device().SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-  device().SetTextureStageState(0, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+  // A scrolled texture (the logo's letters, revealed by scrolling v) clamps to its edge rows past the scroll, as on
+  // the PSP: an outline row on one side, a transparent row on the other. Those rows are one texel thick, and the
+  // smaller mip levels blend them with their neighbours, so the hidden letters would show early: the full size only.
+  bool const scrolled = surface.uOffset != 0.0f || surface.vOffset != 0.0f || surface.uScale != 1.0f || surface.vScale != 1.0f;
+  device().SetTextureStageState(0, D3DTSS_MIPFILTER, scrolled ? D3DTEXF_NONE : D3DTEXF_LINEAR);
 
   // uv * scale + offset: two texture coordinates are transformed as (u, v, 1)
   D3DXMATRIX uv;

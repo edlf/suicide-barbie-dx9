@@ -149,6 +149,11 @@ void CommonEffectImpl::setupSurface(BaseEffect::Input const& input)
   fx().SetValue("vUvScale", &D3DXVECTOR2(surface.uScale, surface.vScale), sizeof(D3DXVECTOR2));
   fx().SetInt("nAddressU", surface.xTexWrap);
   fx().SetInt("nAddressV", surface.yTexWrap);
+  // A scrolled texture (the logo's letters, revealed by scrolling v) clamps to its edge rows past the scroll, as on
+  // the PSP: an outline row on one side, a transparent row on the other. Those rows are one texel thick, and the
+  // smaller mip levels blend them with their neighbours, so the hidden letters would show early: the full size only.
+  bool const scrolled = surface.uOffset != 0.0f || surface.vOffset != 0.0f || surface.uScale != 1.0f || surface.vScale != 1.0f;
+  fx().SetInt("nMipFilter", scrolled ? D3DTEXF_NONE : D3DTEXF_LINEAR);
 
   IDirect3DBaseTexture9 const* diffuseTexture = surface.diffuseTexture;
   fx().SetBool("bDiffuseTextureEnabled", (diffuseTexture != 0));

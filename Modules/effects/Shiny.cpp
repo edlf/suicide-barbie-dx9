@@ -49,6 +49,7 @@ struct Shiny::Impl : public CommonEffectImpl
       fx().SetTexture("tEnvironment", const_cast<IDirect3DBaseTexture9*>(envmapTexture));
       fx().SetInt("nAddressU", D3DTADDRESS_CLAMP);//addressU);
       fx().SetInt("nAddressV", D3DTADDRESS_CLAMP);//addressV);
+      fx().SetInt("nMipFilter", D3DTEXF_LINEAR);
     }
 
     fx().SetFloat("fOpacity", 1.0f);

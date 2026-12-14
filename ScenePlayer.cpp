@@ -319,6 +319,32 @@ bool CALLBACK ModifyDeviceSettings( DXUTDeviceSettings* pDeviceSettings, const D
   // the mirror needs a stencil buffer
   pDeviceSettings->pp.AutoDepthStencilFormat = D3DFMT_D24S8;
 
+  // anti aliasing: the most samples the device supports, picked once so that the settings dialog can still change it
+  static bool multisampleChosen = false;
+  if(!multisampleChosen)
+  {
+    multisampleChosen = true;
+    D3DPRESENT_PARAMETERS& pp = pDeviceSettings->pp;
+    if(pp.SwapEffect == D3DSWAPEFFECT_DISCARD && (pp.Flags & D3DPRESENTFLAG_LOCKABLE_BACKBUFFER) == 0)
+    {
+      IDirect3D9* const d3d = DXUTGetD3DObject();
+      D3DMULTISAMPLE_TYPE const candidates[] = { D3DMULTISAMPLE_8_SAMPLES, D3DMULTISAMPLE_4_SAMPLES, D3DMULTISAMPLE_2_SAMPLES };
+      for(int i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i)
+      {
+        DWORD qualityLevels = 0;
+        if(SUCCEEDED(d3d->CheckDeviceMultiSampleType(pDeviceSettings->AdapterOrdinal, pDeviceSettings->DeviceType,
+            pp.BackBufferFormat, pp.Windowed, candidates[i], &qualityLevels))
+          && SUCCEEDED(d3d->CheckDeviceMultiSampleType(pDeviceSettings->AdapterOrdinal, pDeviceSettings->DeviceType,
+            pp.AutoDepthStencilFormat, pp.Windowed, candidates[i], NULL)))
+        {
+          pp.MultiSampleType = candidates[i];
+          pp.MultiSampleQuality = 0;
+          break;
+        }
+      }
+    }
+  }
+
   return true;
 }
 

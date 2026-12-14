@@ -130,10 +130,17 @@ void Intro::selectBuffer(int buffer)
 
 void Intro::endRender(int buffer)
 {
+  // drawn rather than copied with StretchRect, which cannot stretch into a multisampled back buffer
+  D3DSURFACE_DESC target;
+  gBackBuffer->GetDesc(&target);
   mDevice->SetRenderTarget(0, gBackBuffer);
+  mDevice->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+  mDevice->SetTexture(0, mBuffers[buffer]);
+  drawRectangle(0.0f, 0.0f, static_cast<float>(target.Width), static_cast<float>(target.Height),
+    D3DCOLOR_ARGB(255, 255, 255, 255), 1.0f, 1.0f);
+  mDevice->SetTexture(0, NULL);
   mDevice->SetDepthStencilSurface(gDepthBuffer);
   mSavedState->Apply();
-  mDevice->StretchRect(surfaceOf(mBuffers[buffer]), NULL, gBackBuffer, NULL, D3DTEXF_LINEAR);
   gBackBuffer = 0;
   gDepthBuffer = 0;
 }
